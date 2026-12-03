@@ -2,256 +2,307 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>𓃥 白六 魔方時鐘 (TV / Mobile)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#07090d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>𓃥 白六 魔方時鐘</title>
   <style>
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
+    :root {
+      --accent: #ff1744;
+      --panel: rgba(9, 9, 11, 0.86);
+      --line: rgba(255, 255, 255, 0.14);
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --chip: rgba(255, 255, 255, 0.09);
+      --chip-hover: rgba(255, 255, 255, 0.15);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      overscroll-behavior: none;
-      background-color: #06080c;
-      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; overscroll-behavior: none;
+      background: #07090d; color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      touch-action: manipulation;
     }
-    #canvas-container {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      touch-action: none;
-      cursor: grab;
+    #canvas-container, #canvas-container canvas { position: fixed; inset: 0; touch-action: none; -ms-touch-action: none; cursor: grab; }
+    #canvas-container:active { cursor: grabbing; }
+    #canvas-container canvas { display: block; width: 100%; height: 100%; }
+    .mono { font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+    .glass {
+      background: var(--panel);
+      -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
     }
-    #canvas-container:active {
-      cursor: grabbing;
+
+    /* 左上品牌 */
+    .brand {
+      position: fixed; z-index: 20; pointer-events: none;
+      top: calc(14px + var(--safe-top)); left: calc(14px + var(--safe-left));
+      display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px;
     }
-    .mono-font {
-      font-family: 'JetBrains Mono', monospace;
+    .brand-glyph { font-size: 20px; line-height: 1; color: var(--accent); text-shadow: 0 0 10px rgba(255, 23, 68, 0.85); }
+    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: 0.2em; }
+    .brand-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
+    @media (max-width: 520px) { .brand-sub { display: none; } }
+
+    /* 右上設定 */
+    .dock {
+      position: fixed; z-index: 30;
+      top: calc(14px + var(--safe-top)); right: calc(14px + var(--safe-right));
+      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
     }
-    .settings-panel {
-      transition: opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .toggle-btn {
+      display: flex; align-items: center; gap: 8px; padding: 9px 14px;
+      font-size: 13px; font-weight: 600; transition: transform 0.15s, background 0.15s;
+    }
+    .toggle-btn:active { transform: scale(0.95); }
+    .toggle-btn svg { width: 16px; height: 16px; color: var(--accent); transition: transform 0.3s; }
+    .toggle-btn[aria-expanded="true"] svg { transform: rotate(60deg); }
+
+    .panel {
+      width: min(330px, calc(100vw - 28px - var(--safe-left) - var(--safe-right)));
+      max-height: calc(100vh - 90px - var(--safe-top) - var(--safe-bottom));
+      max-height: calc(100dvh - 90px - var(--safe-top) - var(--safe-bottom));
+      overflow-y: auto; overscroll-behavior: contain;
+      padding: 16px; display: flex; flex-direction: column; gap: 14px;
       transform-origin: top right;
+      transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s;
     }
-    .settings-collapsed {
-      opacity: 0;
-      transform: scale(0.94) translateY(-8px);
-      pointer-events: none;
+    .panel.collapsed { opacity: 0; transform: scale(0.94) translateY(-8px); pointer-events: none; visibility: hidden; }
+
+    .readout { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    .eyebrow { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .readout-time { font-size: 19px; font-weight: 700; letter-spacing: 0.06em; margin-top: 2px; }
+    .badge { padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; border: 1px solid; white-space: nowrap; }
+    .badge.live { background: rgba(16,185,129,0.15); border-color: rgba(52,211,153,0.3); color: #6ee7b7; }
+    .badge.demo { background: rgba(14,165,233,0.15); border-color: rgba(56,189,248,0.3); color: #7dd3fc; }
+    .badge.preview { background: rgba(245,158,11,0.15); border-color: rgba(251,191,36,0.3); color: #fcd34d; }
+
+    .group { display: flex; flex-direction: column; gap: 6px; }
+    .group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .label { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .hint { font-size: 10px; color: var(--dim); text-align: right; }
+    .seg { display: grid; gap: 6px; }
+    .seg.c2 { grid-template-columns: repeat(2, 1fr); }
+    .seg.c3 { grid-template-columns: repeat(3, 1fr); }
+    .chip {
+      padding: 9px 6px; border-radius: 11px; background: var(--chip);
+      font-size: 12px; font-weight: 500; color: #e4e4e7;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .chip:hover { background: var(--chip-hover); }
+    .chip:active { transform: scale(0.97); }
+    .chip[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; box-shadow: 0 2px 10px rgba(255,23,68,0.35); }
+    .chip.wide { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid rgba(255,255,255,0.08); font-weight: 600; }
+    .chip.wide svg { width: 14px; height: 14px; color: var(--accent); }
+
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); }
+    .switch-row + .switch-row { border-top: 0; padding-top: 0; }
+    .switch-title { font-size: 12px; font-weight: 600; color: #e4e4e7; }
+    .switch-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .switch {
+      display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 11px;
+      background: var(--chip); border: 1px solid rgba(255,255,255,0.1);
+      font-size: 12px; font-weight: 600; color: #d4d4d8; white-space: nowrap;
+    }
+    .switch .dot { width: 8px; height: 8px; border-radius: 50%; background: #71717a; }
+    .switch[aria-pressed="true"] { background: rgba(16,185,129,0.2); border-color: rgba(52,211,153,0.4); color: #a7f3d0; }
+    .switch[aria-pressed="true"] .dot { background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,0.9); }
+    .switch:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .gesture-hint {
+      position: fixed; z-index: 15; left: 50%; bottom: calc(18px + var(--safe-bottom));
+      transform: translateX(-50%); padding: 8px 14px; font-size: 12px; color: #d4d4d8;
+      pointer-events: none; transition: opacity 0.6s; white-space: nowrap;
+    }
+    .gesture-hint.hidden { opacity: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .panel, .chip, .toggle-btn, .toggle-btn svg { transition: none; }
     }
   </style>
 </head>
-<body class="text-slate-100 antialiased">
+<body>
 
-  <!-- 3D 畫布容器 -->
-  <div id="canvas-container"></div>
+  <div id="canvas-container" role="img" aria-label="魔方時鐘"></div>
 
-  <!-- WebGL 容錯提示卡片（僅當電視瀏覽器停用硬體加速或渲染器建立失敗時顯示） -->
-  <div id="webgl-fallback" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-zinc-950/95">
-    <div class="max-w-md w-full p-6 rounded-2xl bg-zinc-900 border border-white/15 shadow-2xl text-center">
-      <div class="text-3xl mb-3 text-[#FF1744]">𓃥</div>
-      <h2 class="text-lg font-bold text-white mb-2">電視瀏覽器尚未啟用 3D 硬體加速</h2>
-      <p id="webgl-error-detail" class="text-xs sm:text-sm text-zinc-300 leading-relaxed mb-4">
-        無法建立 WebGL 3D 繪圖環境。請檢查電視瀏覽器設定中的「硬體加速 (Hardware Acceleration)」是否開啟，或改用支援 WebGL 的瀏覽器（如 TV Bro / Chrome）開啟本頁面。
-      </p>
-      <button onclick="location.reload()" class="px-5 py-2.5 rounded-xl bg-[#FF1744] hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold cursor-pointer">
-        重新載入頁面
-      </button>
-    </div>
-  </div>
-
-  <!-- 左上角品牌識別：𓃥 白六 -->
-  <header class="fixed top-4 left-4 sm:top-5 sm:left-6 z-20 pointer-events-none">
-    <div class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-zinc-950/80 border border-white/15 shadow-2xl">
-      <span class="text-lg sm:text-xl leading-none text-[#FF1744]">𓃥</span>
-      <div class="flex items-baseline gap-2">
-        <span class="text-sm sm:text-base font-bold tracking-widest text-white">白六</span>
-        <span class="hidden sm:inline text-[11px] text-zinc-400 tracking-wider">RUBIK'S MOSAIC CLOCK</span>
-      </div>
-    </div>
+  <header class="brand glass">
+    <span class="brand-glyph" aria-hidden="true">𓃥</span>
+    <span class="brand-name">白六</span>
+    <span class="brand-sub">RUBIK'S MOSAIC CLOCK</span>
   </header>
 
-  <!-- 右上角預設收合設定按鈕與展開抽屜 -->
-  <aside class="fixed top-4 right-4 sm:top-5 sm:right-6 z-30 flex flex-col items-end gap-2.5">
-    <button id="btn-toggle-settings" class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-zinc-950/85 hover:bg-zinc-900 active:scale-95 border border-white/15 text-xs sm:text-sm font-medium text-zinc-100 shadow-2xl transition-all cursor-pointer" aria-expanded="false">
-      <svg class="w-4 h-4 text-[#FF1744]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+  <aside class="dock">
+    <button id="btn-toggle-settings" class="toggle-btn glass" aria-expanded="false" aria-controls="settings-panel">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
         <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
       </svg>
       <span>設定</span>
     </button>
 
-    <div id="settings-panel" class="settings-panel settings-collapsed w-[300px] sm:w-[330px] p-4 rounded-2xl bg-zinc-950/95 border border-white/15 shadow-2xl flex flex-col gap-3.5">
-
-      <!-- 當前顯示時間與模式 -->
-      <div class="flex items-center justify-between pb-2.5 border-b border-white/10">
+    <div id="settings-panel" class="panel glass collapsed" role="dialog" aria-label="時鐘設定">
+      <div class="readout">
         <div>
-          <div class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">DISPLAY TIME (HH:MM)</div>
-          <div id="readout-time" class="mono-font text-lg font-bold text-white tracking-wider mt-0.5">-- : --</div>
+          <div class="eyebrow">Display Time</div>
+          <div id="readout-time" class="readout-time mono" aria-live="polite">--:--</div>
         </div>
-        <span id="mode-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-semibold">即時系統時間</span>
+        <span id="mode-badge" class="badge live">即時系統時間</span>
       </div>
 
-      <!-- 1. 時間模式 -->
-      <div class="flex flex-col gap-1.5">
-        <span class="text-[11px] font-semibold text-zinc-400">時間模式</span>
-        <div class="grid grid-cols-2 gap-1.5">
-          <button id="btn-mode-live" class="px-2.5 py-2 rounded-xl bg-[#FF1744] text-white text-xs font-semibold shadow-sm transition-all cursor-pointer">
-            即時系統時間
-          </button>
-          <button id="btn-mode-demo" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-200 text-xs font-medium transition-all cursor-pointer">
-            快速演示 (每 8 秒)
-          </button>
+      <div class="group">
+        <span class="label">時間模式</span>
+        <div class="seg c2">
+          <button id="btn-mode-live" class="chip" aria-pressed="true">即時系統時間</button>
+          <button id="btn-mode-demo" class="chip" aria-pressed="false">快速演示 (每 8 秒)</button>
         </div>
-        <button id="btn-step-minute" class="w-full mt-0.5 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 active:scale-98 border border-white/10 text-zinc-100 text-xs font-semibold transition-all cursor-pointer">
-          <svg class="w-3.5 h-3.5 text-[#FF1744]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-          </svg>
+        <button id="btn-step-minute" class="chip wide">
+          <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" /></svg>
           <span>+1 分鐘預覽</span>
         </button>
       </div>
 
-      <!-- 2. 層轉速度 -->
-      <div class="flex flex-col gap-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold text-zinc-400">層轉速度</span>
-          <span id="speed-hint" class="text-[10px] text-zinc-400">每層 480ms · 從容清晰</span>
+      <div class="group">
+        <div class="group-head">
+          <span class="label">時制</span>
         </div>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button id="btn-speed-slow" class="px-2 py-2 rounded-xl bg-[#FF1744] text-white text-xs font-semibold shadow-sm transition-all cursor-pointer">
-            悠閒慢速
-          </button>
-          <button id="btn-speed-medium" class="px-2 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-200 text-xs font-medium transition-all cursor-pointer">
-            適中
-          </button>
-          <button id="btn-speed-fast" class="px-2 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-200 text-xs font-medium transition-all cursor-pointer">
-            輕快
-          </button>
+        <div class="seg c2">
+          <button id="btn-h24" class="chip" aria-pressed="true">24 小時制</button>
+          <button id="btn-h12" class="chip" aria-pressed="false">12 小時制</button>
         </div>
       </div>
 
-      <!-- 3. 運鏡視角預設 -->
-      <div class="flex flex-col gap-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold text-zinc-400">運鏡視角</span>
-          <span class="text-[10px] text-zinc-500">拖曳環繞 · 滾輪縮放 · 雙擊回正</span>
+      <div class="group">
+        <div class="group-head">
+          <span class="label">層轉速度</span>
+          <span id="speed-hint" class="hint">每層 480ms · 從容清晰</span>
         </div>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button id="btn-view-angled" class="px-2 py-2 rounded-xl bg-white/20 border border-white/25 text-white text-xs font-semibold transition-all cursor-pointer">
-            立體斜角
-          </button>
-          <button id="btn-view-front" class="px-2 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-300 text-xs font-medium transition-all cursor-pointer">
-            正面平視
-          </button>
-          <button id="btn-view-reset" class="px-2 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-300 text-xs font-medium transition-all cursor-pointer">
-            重置鏡頭
-          </button>
+        <div class="seg c3">
+          <button id="btn-speed-slow" class="chip" aria-pressed="true">悠閒慢速</button>
+          <button id="btn-speed-medium" class="chip" aria-pressed="false">適中</button>
+          <button id="btn-speed-fast" class="chip" aria-pressed="false">輕快</button>
         </div>
       </div>
 
-      <!-- 4. 機械卡榫音效 -->
-      <div class="flex items-center justify-between pt-1.5 border-t border-white/10">
-        <div class="flex flex-col">
-          <span class="text-xs font-semibold text-zinc-200">機械卡榫音效</span>
-          <span class="text-[10px] text-zinc-400">每層 90° 旋轉清脆塑膠聲</span>
+      <div class="group">
+        <div class="group-head">
+          <span class="label">運鏡視角</span>
+          <span class="hint">單指環繞 · 雙指縮放平移 · 雙擊回正</span>
         </div>
-        <button id="btn-sound" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-zinc-300 transition-all cursor-pointer">
-          <span id="sound-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
-          <span id="sound-text">靜音</span>
-        </button>
+        <div class="seg c3">
+          <button id="btn-view-angled" class="chip" aria-pressed="true">立體斜角</button>
+          <button id="btn-view-front" class="chip" aria-pressed="false">正面平視</button>
+          <button id="btn-view-reset" class="chip">重置鏡頭</button>
+        </div>
       </div>
 
+      <div class="switch-row">
+        <div>
+          <div class="switch-title">機械卡榫音效</div>
+          <div class="switch-sub">每層 90° 旋轉清脆塑膠聲</div>
+        </div>
+        <button id="btn-sound" class="switch" aria-pressed="false"><span class="dot"></span><span id="sound-text">靜音</span></button>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <div class="switch-title">螢幕常亮</div>
+          <div class="switch-sub">當桌鐘使用時避免手機自動休眠</div>
+        </div>
+        <button id="btn-wake" class="switch" aria-pressed="false"><span class="dot"></span><span id="wake-text">關閉</span></button>
+      </div>
     </div>
   </aside>
 
-  <!-- 經典穩定 Three.js r128 UMD CDN（無 importmap / module 相依性，100% 電視 WebView 相容） -->
+  <div id="gesture-hint" class="gesture-hint glass">拖曳旋轉 · 雙指縮放 · 雙擊回正</div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
   <script>
-    /**
-     * ============================================================================
-     * 1. Web Audio API 機械塑膠方塊卡榫音效合成器
-     * ============================================================================
-     */
+  (() => {
+    'use strict';
+
+    /* ==========================================================================
+     * 0. 偏好設定（localStorage，失敗時靜默略過）
+     * ========================================================================== */
+    const PREF_KEY = 'bailiu-rubiks-clock-v2';
+    const prefs = (() => {
+      try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { return {}; }
+    })();
+    function savePrefs() {
+      try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) { /* 忽略 */ }
+    }
+
+    /* ==========================================================================
+     * 1. Web Audio 機械卡榫音效（加上節流，避免數十顆同時轉動時爆音）
+     * ========================================================================== */
     class MechanicalClickAudio {
       constructor() {
         this.ctx = null;
         this.enabled = false;
+        this.noiseBuffer = null;
+        this.lastPlay = 0;
       }
-
       toggle() {
         this.enabled = !this.enabled;
         if (this.enabled) this._ensureContext();
         return this.enabled;
       }
-
       _ensureContext() {
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) this.ctx = new AudioCtx();
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          const dur = 0.036;
+          const size = Math.floor(this.ctx.sampleRate * dur);
+          this.noiseBuffer = this.ctx.createBuffer(1, size, this.ctx.sampleRate);
+          const data = this.noiseBuffer.getChannelData(0);
+          for (let i = 0; i < size; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (size * 0.24));
         }
-        if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume();
-        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
       }
-
       playClick(volumeScale = 1.0, pitchScale = 1.0) {
         if (!this.enabled) return;
         this._ensureContext();
         if (!this.ctx) return;
-
+        const nowMs = performance.now();
+        if (nowMs - this.lastPlay < 28) return;
+        this.lastPlay = nowMs;
         try {
           const now = this.ctx.currentTime;
-          const dur = 0.036;
-          const bufSize = Math.floor(this.ctx.sampleRate * dur);
-          const buffer = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
-          const data = buffer.getChannelData(0);
-
-          for (let i = 0; i < bufSize; i++) {
-            const env = Math.exp(-i / (bufSize * 0.24));
-            data[i] = (Math.random() * 2 - 1) * env;
-          }
-
-          const noise = this.ctx.createBufferSource();
-          noise.buffer = buffer;
-
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          src.playbackRate.value = pitchScale;
           const filter = this.ctx.createBiquadFilter();
           filter.type = 'bandpass';
           filter.frequency.setValueAtTime(1140 * pitchScale, now);
           filter.Q.setValueAtTime(2.5, now);
-
-          const peakGain = Math.max(0.015, 0.14 * volumeScale);
           const gain = this.ctx.createGain();
-          gain.gain.setValueAtTime(peakGain, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-          noise.connect(filter);
-          filter.connect(gain);
-          gain.connect(this.ctx.destination);
-          noise.start(now);
-        } catch (err) {
-          // 忽略電視瀏覽器音訊限制
-        }
+          gain.gain.setValueAtTime(Math.max(0.015, 0.14 * volumeScale), now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+          src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+          src.start(now);
+        } catch (err) { /* 忽略瀏覽器音訊限制 */ }
       }
     }
-
     const clickAudio = new MechanicalClickAudio();
 
-    /**
-     * ============================================================================
-     * 2. 3×4 魔術方塊陣列字型（每位數 9×12 貼紙解析度）與中央五色循環冒號配置
-     * ============================================================================
-     */
+    /* ==========================================================================
+     * 2. 點陣字型（9×12，每顆魔方負責 3×3）與冒號五色循環
+     * ========================================================================== */
     const DIGIT_BITMAPS = {
       'blank': Array.from({ length: 12 }, () => Array(9).fill(0)),
       '0': [
@@ -399,736 +450,372 @@
     // 冒號五色循環順序：紅 → 橘 → 黃 → 綠 → 藍
     const COLON_COLORS = ['R', 'O', 'Y', 'G', 'B'];
 
-    function buildColonDotGrid3x3(colorCode) {
-      return [
-        ['W', colorCode, 'W'],
-        [colorCode, colorCode, colorCode],
-        ['W', colorCode, 'W']
-      ];
+    function buildColonDotGrid3x3(code) {
+      return [['W', code, 'W'], [code, code, code], ['W', code, 'W']];
+    }
+    const ALL_WHITE_3X3 = [['W', 'W', 'W'], ['W', 'W', 'W'], ['W', 'W', 'W']];
+
+    function extractDigitSub3x3(digitChar, r, c) {
+      const full = DIGIT_BITMAPS[digitChar] || DIGIT_BITMAPS.blank;
+      const out = [];
+      for (let i = 0; i < 3; i++) {
+        const row = [];
+        for (let j = 0; j < 3; j++) row.push(full[r * 3 + i][c * 3 + j] ? 'R' : 'W');
+        out.push(row);
+      }
+      return out;
     }
 
-    const ALL_WHITE_3X3 = [
-      ['W', 'W', 'W'],
-      ['W', 'W', 'W'],
-      ['W', 'W', 'W']
+    /* ==========================================================================
+     * 3. 魔方邏輯模型與求解器
+     *    以 54 個貼紙槽位的排列表描述 18 種單層轉動，與畫面上的實際旋轉完全一致
+     * ========================================================================== */
+    const BASE_TABLE_JSON = "{\"WWWWWWWWW\":\"\",\"WWWWWRWRR\":\"B L' D L B R'\",\"WWWRRRRRR\":\"R' M F\",\"WWWRWWRRW\":\"B' R D' R' B' L\",\"WRRWRRWRR\":\"R' M\",\"RRWRRWRRW\":\"M L\",\"WRRWWRWWW\":\"U F R' U' S U\",\"RRRRRRWWW\":\"R' M F'\",\"RRWRWWWWW\":\"U' F' L U S' U'\",\"WWWWWWWWR\":\"D B' D'\",\"WRRWWWWWW\":\"B' R' F' U\",\"WRRWRRWWW\":\"D' R' M D\",\"RRWRRWWWW\":\"D M L D'\",\"WWWWWWRRR\":\"R' F\",\"RRWRRWRWW\":\"D M D' L\",\"WWRWRRWRR\":\"R' U' M U\",\"RRRRWWWWW\":\"U' R' F' L\",\"WWWWRRWRR\":\"U R' M U'\",\"WWRWWWWWW\":\"U' B' U\",\"RRRWWWWWW\":\"R' F'\",\"RWWRRWRRW\":\"L U M U'\",\"WWWWWRWWR\":\"U R' U'\",\"WWWRWWRWW\":\"U' L U\",\"WWRWWRRRR\":\"F R' D'\",\"RWWRWWRRW\":\"L D S D'\",\"RRRWWRWWR\":\"B' R' U\",\"RRWRWWRWW\":\"B U L U'\",\"WWRWWRWWW\":\"D' R' D\",\"RWWRWWWWW\":\"D L D'\",\"WWWRRWRRW\":\"U' M L U\",\"WWWWWWRWW\":\"D' B D\",\"WRRWRRWWR\":\"D M D' R'\",\"WRWRRRWRW\":\"F U B' E' M F R'\",\"WOWOOOWOW\":\"F D B' E M' F L'\",\"WYWYYYWYW\":\"E M M E\",\"WGWGGGWGW\":\"F L B' M E F U'\",\"WBWBBBWBW\":\"F R B' M' E' F D'\"}";
+    /* ===== SOLVER START ===== */
+    // 六面基準色：前白 W、上紅 R、右藍 B、左綠 G、下橘 O、後黃 Y
+    const COLOR_CODES = ['W', 'R', 'B', 'G', 'O', 'Y'];
+    const CODE_INDEX = { W: 0, R: 1, B: 2, G: 3, O: 4, Y: 5 };
+    const FACE_NORMALS = [
+      [0, 0, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 0, -1]
     ];
+    const AXIS_INDEX = { x: 0, y: 1, z: 2 };
 
-    /**
-     * ============================================================================
-     * 3. 18 種單層 90 度切片旋轉定義與 9/9 零雜色精準求解器
-     * 基準六色配置：
-     * Front (+Z) = 'W' (純亮白 #FFFFFF)
-     * Up    (+Y) = 'R' (鮮猩紅 #FF1744)
-     * Right (+X) = 'B' (電光藍 #00B0FF)
-     * Left  (-X) = 'G' (翡翠綠 #00E676)
-     * Down  (-Y) = 'O' (亮橘橙 #FF6D00)
-     * Back  (-Z) = 'Y' (金絲黃 #FFD600)
-     * ============================================================================
-     */
+    // 以「右手定則 dir × 90°」旋轉整數向量，與 Three.js makeRotationAxis 一致
+    function rotateIntVec(v, axis, s) {
+      if (axis === 'x') return [v[0], -s * v[2], s * v[1]];
+      if (axis === 'y') return [s * v[2], v[1], -s * v[0]];
+      return [-s * v[1], s * v[0], v[2]];
+    }
+
     const MOVE_DEFS = {
-      "U":  { axis: 'y', layer:  1, dir: -1 },
-      "U'": { axis: 'y', layer:  1, dir:  1 },
-      "E":  { axis: 'y', layer:  0, dir:  1 },
-      "E'": { axis: 'y', layer:  0, dir: -1 },
-      "D":  { axis: 'y', layer: -1, dir:  1 },
-      "D'": { axis: 'y', layer: -1, dir: -1 },
-      "R":  { axis: 'x', layer:  1, dir: -1 },
-      "R'": { axis: 'x', layer:  1, dir:  1 },
-      "M":  { axis: 'x', layer:  0, dir:  1 },
-      "M'": { axis: 'x', layer:  0, dir: -1 },
-      "L":  { axis: 'x', layer: -1, dir:  1 },
-      "L'": { axis: 'x', layer: -1, dir: -1 },
-      "F":  { axis: 'z', layer:  1, dir: -1 },
-      "F'": { axis: 'z', layer:  1, dir:  1 },
-      "S":  { axis: 'z', layer:  0, dir: -1 },
-      "S'": { axis: 'z', layer:  0, dir:  1 },
-      "B":  { axis: 'z', layer: -1, dir:  1 },
-      "B'": { axis: 'z', layer: -1, dir: -1 }
+      "U":  { axis: 'y', layer:  1, dir: -1 }, "U'": { axis: 'y', layer:  1, dir:  1 },
+      "E":  { axis: 'y', layer:  0, dir:  1 }, "E'": { axis: 'y', layer:  0, dir: -1 },
+      "D":  { axis: 'y', layer: -1, dir:  1 }, "D'": { axis: 'y', layer: -1, dir: -1 },
+      "R":  { axis: 'x', layer:  1, dir: -1 }, "R'": { axis: 'x', layer:  1, dir:  1 },
+      "M":  { axis: 'x', layer:  0, dir:  1 }, "M'": { axis: 'x', layer:  0, dir: -1 },
+      "L":  { axis: 'x', layer: -1, dir:  1 }, "L'": { axis: 'x', layer: -1, dir: -1 },
+      "F":  { axis: 'z', layer:  1, dir: -1 }, "F'": { axis: 'z', layer:  1, dir:  1 },
+      "S":  { axis: 'z', layer:  0, dir: -1 }, "S'": { axis: 'z', layer:  0, dir:  1 },
+      "B":  { axis: 'z', layer: -1, dir:  1 }, "B'": { axis: 'z', layer: -1, dir: -1 }
     };
-
     const ALL_MOVES = Object.keys(MOVE_DEFS);
+    const INVERSE_MOVE = {};
+    for (const mv of ALL_MOVES) INVERSE_MOVE[mv] = mv.endsWith("'") ? mv.slice(0, -1) : mv + "'";
+    const LAYER_RANK = { 1: 0, 0: 1, '-1': 2 };
 
-    const INVERSE_MOVE = {
-      "U": "U'", "U'": "U",
-      "E": "E'", "E'": "E",
-      "D": "D'", "D'": "D",
-      "R": "R'", "R'": "R",
-      "M": "M'", "M'": "M",
-      "L": "L'", "L'": "L",
-      "F": "F'", "F'": "F",
-      "S": "S'", "S'": "S",
-      "B": "B'", "B'": "B"
-    };
-
-    const MOVE_AXIS = {
-      "U": "y", "U'": "y", "E": "y", "E'": "y", "D": "y", "D'": "y",
-      "R": "x", "R'": "x", "M": "x", "M'": "x", "L": "x", "L'": "x",
-      "F": "z", "F'": "z", "S": "z", "S'": "z", "B": "z", "B'": "z"
-    };
-
-    const MOVE_LAYER_ORDER = {
-      "U": 1, "U'": 1, "E": 2, "E'": 2, "D": 3, "D'": 3,
-      "R": 1, "R'": 1, "M": 2, "M'": 2, "L": 3, "L'": 3,
-      "F": 1, "F'": 1, "S": 2, "S'": 2, "B": 3, "B'": 3
-    };
-
-    function createBaseLogicalCube() {
-      const cubies = [];
-      for (let x = -1; x <= 1; x++) {
-        for (let y = -1; y <= 1; y++) {
-          for (let z = -1; z <= 1; z++) {
-            cubies.push({
-              x, y, z,
-              colors: {
-                pz: z ===  1 ? 'W' : null,
-                py: y ===  1 ? 'R' : null,
-                px: x ===  1 ? 'B' : null,
-                nx: x === -1 ? 'G' : null,
-                ny: y === -1 ? 'O' : null,
-                nz: z === -1 ? 'Y' : null
-              }
-            });
-          }
-        }
-      }
-      return cubies;
-    }
-
-    function applyLogicalMove(state, moveName) {
-      const { axis, layer, dir } = MOVE_DEFS[moveName];
-      const next = new Array(state.length);
-
-      for (let i = 0; i < state.length; i++) {
-        const src = state[i];
-        const col = { ...src.colors };
-        if (src[axis] !== layer) {
-          next[i] = { x: src.x, y: src.y, z: src.z, colors: col };
-          continue;
-        }
-
-        let x = src.x, y = src.y, z = src.z;
-        if (axis === 'x') {
-          if (dir === 1) {
-            y = -src.z; z = src.y;
-            col.py = src.colors.pz; col.nz = src.colors.py;
-            col.ny = src.colors.nz; col.pz = src.colors.ny;
-          } else {
-            y = src.z; z = -src.y;
-            col.pz = src.colors.py; col.py = src.colors.nz;
-            col.nz = src.colors.ny; col.ny = src.colors.pz;
-          }
-        } else if (axis === 'y') {
-          if (dir === 1) {
-            x = src.z; z = -src.x;
-            col.px = src.colors.pz; col.nz = src.colors.px;
-            col.nx = src.colors.nz; col.pz = src.colors.nx;
-          } else {
-            x = -src.z; z = src.x;
-            col.pz = src.colors.px; col.px = src.colors.nz;
-            col.nz = src.colors.nx; col.nx = src.colors.pz;
-          }
-        } else if (axis === 'z') {
-          if (dir === 1) {
-            x = -src.y; y = src.x;
-            col.px = src.colors.ny; col.py = src.colors.px;
-            col.nx = src.colors.py; col.ny = src.colors.nx;
-          } else {
-            x = src.y; y = -src.x;
-            col.ny = src.colors.px; col.px = src.colors.py;
-            col.py = src.colors.nx; col.nx = src.colors.ny;
-          }
-        }
-        next[i] = { x, y, z, colors: col };
-      }
-      return next;
-    }
-
-    function grid3x3ToKey(grid3x3) {
-      return grid3x3.map(row => row.join('')).join('');
-    }
-
-    function evaluateColorFrontMatch(state, targetGrid3x3) {
-      let matched = 0;
-      let validPaletteCount = 0;
-      const allowedColors = new Set();
-      for (let r = 0; r < 3; r++) {
-        for (let c = 0; c < 3; c++) {
-          allowedColors.add(targetGrid3x3[r][c]);
-        }
-      }
-
-      for (let i = 0; i < state.length; i++) {
-        const c = state[i];
-        if (c.z === 1) {
-          const color = c.colors.pz;
-          const r = 1 - c.y;
-          const col = c.x + 1;
-          if (color === targetGrid3x3[r][col]) {
-            matched++;
-          }
-          if (allowedColors.has(color)) {
-            validPaletteCount++;
-          }
-        }
-      }
-      return { matched, score: matched * 14 + validPaletteCount };
-    }
-
-    function encodeCubeState(state) {
-      let key = '';
-      for (let i = 0; i < state.length; i++) {
-        const c = state[i];
-        if (c.x === 0 && c.y === 0 && c.z === 0) continue;
-        key += `${c.x}${c.y}${c.z}${c.colors.pz || ''}${c.colors.py || ''}${c.colors.px || ''}`;
-      }
-      return key;
-    }
-
-    function buildDeterministicColorMoves(targetGrid3x3) {
-      const moves = [];
-      for (let r = 0; r < 3; r++) {
-        for (let c = 0; c < 3; c++) {
-          const want = targetGrid3x3[r][c];
-          if (want === 'W') continue;
-
-          const colTurn = c === 0 ? "L" : (c === 1 ? "M" : "R'");
-          const colTurnInv = INVERSE_MOVE[colTurn];
-
-          const toTopRow = r === 0 ? [] : (r === 1 ? ["F"] : ["F", "F"]);
-          const fromTopRow = r === 0 ? [] : (r === 1 ? ["F'"] : ["F'", "F'"]);
-
-          let bringColorToFront = [];
-          if (want === 'R') {
-            bringColorToFront = [colTurn];
-          } else if (want === 'O') {
-            bringColorToFront = [colTurn, colTurn];
-          } else if (want === 'Y') {
-            bringColorToFront = [colTurnInv];
-          } else if (want === 'B') {
-            if (c === 2) {
-              bringColorToFront = ["U'", "B", "U", "R'"];
-            } else if (c === 1) {
-              bringColorToFront = ["U'", "R", "U", "M"];
-            } else {
-              bringColorToFront = ["U'", "R", "U", "L"];
+    // 54 個貼紙槽位（位置 + 法向量），每個動作預先算成排列表
+    const SLOTS = [];
+    const SLOT_LOOKUP = new Map();
+    const slotKey = (p, n) => p.join(',') + '|' + n.join(',');
+    for (let x = -1; x <= 1; x++) {
+      for (let y = -1; y <= 1; y++) {
+        for (let z = -1; z <= 1; z++) {
+          const p = [x, y, z];
+          FACE_NORMALS.forEach((n, face) => {
+            if (p[0] * n[0] + p[1] * n[1] + p[2] * n[2] === 1) {
+              SLOT_LOOKUP.set(slotKey(p, n), SLOTS.length);
+              SLOTS.push({ p, n, face });
             }
-          } else if (want === 'G') {
-            if (c === 0) {
-              bringColorToFront = ["U", "B'", "U'", "L"];
-            } else if (c === 1) {
-              bringColorToFront = ["U", "L'", "U'", "M"];
-            } else {
-              bringColorToFront = ["U", "L'", "U'", "R'"];
-            }
-          }
-
-          moves.push(...toTopRow, ...bringColorToFront, ...fromTopRow);
+          });
         }
       }
-      return moves;
+    }
+    const SLOT_COUNT = SLOTS.length; // 54
+
+    const MOVE_PERM = {};
+    for (const mv of ALL_MOVES) {
+      const { axis, layer, dir } = MOVE_DEFS[mv];
+      const ai = AXIS_INDEX[axis];
+      const perm = new Uint8Array(SLOT_COUNT);
+      SLOTS.forEach((s, i) => {
+        if (s.p[ai] !== layer) { perm[i] = i; return; }
+        perm[i] = SLOT_LOOKUP.get(slotKey(rotateIntVec(s.p, axis, dir), rotateIntVec(s.n, axis, dir)));
+      });
+      MOVE_PERM[mv] = perm;
     }
 
-    const PATTERN_SOLUTION_CACHE = new Map();
-    PATTERN_SOLUTION_CACHE.set(grid3x3ToKey(ALL_WHITE_3X3), []);
-
-    function solveGrid3x3FromBase(targetGrid3x3) {
-      const key = grid3x3ToKey(targetGrid3x3);
-      if (PATTERN_SOLUTION_CACHE.has(key)) {
-        return PATTERN_SOLUTION_CACHE.get(key);
+    // 正面 3×3：row 0 在上，col 0 在左
+    const FRONT_SLOTS = new Uint8Array(9);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        FRONT_SLOTS[r * 3 + c] = SLOT_LOOKUP.get(slotKey([c - 1, 1 - r, 1], [0, 0, 1]));
       }
+    }
 
-      const rootState = createBaseLogicalCube();
-      const rootEval = evaluateColorFrontMatch(rootState, targetGrid3x3);
-      if (rootEval.matched === 9) {
-        PATTERN_SOLUTION_CACHE.set(key, []);
-        return [];
+    function createBaseState() {
+      const s = new Uint8Array(SLOT_COUNT);
+      for (let i = 0; i < SLOT_COUNT; i++) s[i] = SLOTS[i].face;
+      return s;
+    }
+
+    function applyMove(state, mv) {
+      const perm = MOVE_PERM[mv];
+      const out = new Uint8Array(SLOT_COUNT);
+      for (let i = 0; i < SLOT_COUNT; i++) out[perm[i]] = state[i];
+      return out;
+    }
+
+    function applyMoves(state, moves) {
+      let s = state;
+      for (const mv of moves) s = applyMove(s, mv);
+      return s;
+    }
+
+    function stateKey(state) {
+      return String.fromCharCode.apply(null, state);
+    }
+
+    function gridToTarget(grid3x3) {
+      const t = new Uint8Array(9);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) t[r * 3 + c] = CODE_INDEX[grid3x3[r][c]];
+      return t;
+    }
+
+    function targetKey(target) {
+      let k = '';
+      for (let i = 0; i < 9; i++) k += COLOR_CODES[target[i]];
+      return k;
+    }
+
+    function frontMatches(state, target) {
+      let m = 0;
+      for (let i = 0; i < 9; i++) if (state[FRONT_SLOTS[i]] === target[i]) m++;
+      return m;
+    }
+
+    // 化簡：抵銷 X X'，並把 X X X 改寫成 X'
+    function simplifyMoves(moves) {
+      const out = [];
+      for (const mv of moves) {
+        const n = out.length;
+        if (n > 0 && out[n - 1] === INVERSE_MOVE[mv]) { out.pop(); continue; }
+        if (n > 1 && out[n - 1] === mv && out[n - 2] === mv) { out.pop(); out.pop(); out.push(INVERSE_MOVE[mv]); continue; }
+        out.push(mv);
       }
+      return out;
+    }
 
-      // 兼顧電視 CPU 速度與求解精準度的集束寬度
-      const BEAM_WIDTH = 900;
-      const MAX_DEPTH = 10;
-      let frontier = [{ state: rootState, path: [], score: rootEval.score }];
-      const visited = new Set([encodeCubeState(rootState)]);
+    function invertMoves(moves) {
+      const out = [];
+      for (let i = moves.length - 1; i >= 0; i--) out.push(INVERSE_MOVE[moves[i]]);
+      return out;
+    }
 
-      for (let depth = 1; depth <= MAX_DEPTH; depth++) {
+    // 定向束搜尋：只要求正面 9 格與目標完全吻合
+    function beamSearch(start, target, beamWidth, maxDepth) {
+      const allowed = new Uint8Array(6);
+      for (let i = 0; i < 9; i++) allowed[target[i]] = 1;
+      const score = (s) => {
+        let matched = 0, palette = 0;
+        for (let i = 0; i < 9; i++) {
+          const col = s[FRONT_SLOTS[i]];
+          if (col === target[i]) matched++;
+          if (allowed[col]) palette++;
+        }
+        return { matched, score: matched * 14 + palette };
+      };
+
+      if (score(start).matched === 9) return [];
+      let frontier = [{ state: start, path: [] }];
+      const visited = new Set([stateKey(start)]);
+
+      for (let depth = 1; depth <= maxDepth; depth++) {
         const candidates = [];
-
-        for (let f = 0; f < frontier.length; f++) {
-          const curr = frontier[f];
-          const len = curr.path.length;
-          const last = len > 0 ? curr.path[len - 1] : null;
-          const prev2 = len > 1 ? curr.path[len - 2] : null;
-
-          for (let i = 0; i < ALL_MOVES.length; i++) {
-            const mv = ALL_MOVES[i];
+        for (const node of frontier) {
+          const len = node.path.length;
+          const last = len > 0 ? node.path[len - 1] : null;
+          const prev = len > 1 ? node.path[len - 2] : null;
+          for (const mv of ALL_MOVES) {
             if (last) {
               if (INVERSE_MOVE[last] === mv) continue;
-              if (prev2 && last === mv && prev2 === mv) continue;
-              if (MOVE_AXIS[last] === MOVE_AXIS[mv] && MOVE_LAYER_ORDER[last] > MOVE_LAYER_ORDER[mv]) continue;
+              if (prev === mv && last === mv) continue;
+              const a = MOVE_DEFS[last], b = MOVE_DEFS[mv];
+              // 同軸不同層可交換：固定順序避免重複搜尋
+              if (a.axis === b.axis && a.layer !== b.layer && LAYER_RANK[a.layer] > LAYER_RANK[b.layer]) continue;
             }
-
-            const nextState = applyLogicalMove(curr.state, mv);
-            const ev = evaluateColorFrontMatch(nextState, targetGrid3x3);
-            const nextPath = [...curr.path, mv];
-
-            if (ev.matched === 9) {
-              PATTERN_SOLUTION_CACHE.set(key, nextPath);
-              return nextPath;
-            }
-
-            const stateKey = encodeCubeState(nextState);
-            if (!visited.has(stateKey)) {
-              visited.add(stateKey);
-              candidates.push({ state: nextState, path: nextPath, score: ev.score });
-            }
+            const next = applyMove(node.state, mv);
+            const ev = score(next);
+            if (ev.matched === 9) return [...node.path, mv];
+            const key = stateKey(next);
+            if (visited.has(key)) continue;
+            visited.add(key);
+            candidates.push({ state: next, path: [...node.path, mv], score: ev.score });
           }
         }
-
         if (candidates.length === 0) break;
-        candidates.sort((a, b) => b.score - a.score);
-        frontier = candidates.length > BEAM_WIDTH
-          ? candidates.slice(0, BEAM_WIDTH)
-          : candidates;
+        candidates.sort((x, y) => y.score - x.score);
+        frontier = candidates.length > beamWidth ? candidates.slice(0, beamWidth) : candidates;
       }
-
-      const fallback = buildDeterministicColorMoves(targetGrid3x3);
-      PATTERN_SOLUTION_CACHE.set(key, fallback);
-      return fallback;
+      return null;
     }
 
-    function preSolveAllClockPatterns() {
-      const uniqueGrids = new Map();
-      uniqueGrids.set(grid3x3ToKey(ALL_WHITE_3X3), ALL_WHITE_3X3);
+    // 離線預先計算的「出廠狀態 → 各圖案」最短解（全部經驗證 9/9 吻合）
+    const BASE_SOLUTIONS = new Map();
+    for (const [k, v] of Object.entries(JSON.parse(BASE_TABLE_JSON))) BASE_SOLUTIONS.set(k, v ? v.split(' ') : []);
 
-      for (const digitKey of Object.keys(DIGIT_BITMAPS)) {
-        const full = DIGIT_BITMAPS[digitKey];
-        for (let r = 0; r < 4; r++) {
-          for (let c = 0; c < 3; c++) {
-            const r0 = r * 3;
-            const c0 = c * 3;
-            const sub = [
-              [full[r0][c0] ? 'R' : 'W',     full[r0][c0 + 1] ? 'R' : 'W',     full[r0][c0 + 2] ? 'R' : 'W'],
-              [full[r0 + 1][c0] ? 'R' : 'W', full[r0 + 1][c0 + 1] ? 'R' : 'W', full[r0 + 1][c0 + 2] ? 'R' : 'W'],
-              [full[r0 + 2][c0] ? 'R' : 'W', full[r0 + 2][c0 + 1] ? 'R' : 'W', full[r0 + 2][c0 + 2] ? 'R' : 'W']
-            ];
-            uniqueGrids.set(grid3x3ToKey(sub), sub);
-          }
-        }
-      }
-
-      for (const colorCode of COLON_COLORS) {
-        const dotGrid = buildColonDotGrid3x3(colorCode);
-        uniqueGrids.set(grid3x3ToKey(dotGrid), dotGrid);
-      }
-
-      for (const grid of uniqueGrids.values()) {
-        solveGrid3x3FromBase(grid);
-      }
-    }
-
-    function planCubeMoves(currentKey, historyMoves, targetGrid3x3) {
-      const targetKey = grid3x3ToKey(targetGrid3x3);
-      if (currentKey === targetKey) return [];
-
-      const forwardMoves = solveGrid3x3FromBase(targetGrid3x3);
-
-      const reverseMoves = [];
-      for (let i = historyMoves.length - 1; i >= 0; i--) {
-        reverseMoves.push(INVERSE_MOVE[historyMoves[i]]);
-      }
-
-      const merged = [...reverseMoves, ...forwardMoves];
-      const simplified = [];
-      for (let i = 0; i < merged.length; i++) {
-        const mv = merged[i];
-        if (simplified.length > 0 && INVERSE_MOVE[simplified[simplified.length - 1]] === mv) {
-          simplified.pop();
-        } else {
-          simplified.push(mv);
-        }
-      }
-      return simplified;
+    function solveFromBase(target) {
+      const key = targetKey(target);
+      if (BASE_SOLUTIONS.has(key)) return BASE_SOLUTIONS.get(key);
+      const base = createBaseState();
+      let path = beamSearch(base, target, 800, 12) || beamSearch(base, target, 4000, 16);
+      if (path) path = simplifyMoves(path);
+      BASE_SOLUTIONS.set(key, path);
+      return path;
     }
 
     /**
-     * ============================================================================
-     * 4. 高相容性 WebGL 初始化（TV 瀏覽器自動降級容錯）與鮮豔 MeshPhongMaterial
-     * ============================================================================
+     * 規劃一顆魔方從目前狀態轉到目標正面的步驟。
+     * - 備援路徑：沿歷史步驟倒轉回出廠狀態，再接上預先算好的最短解（必定成功）
+     * - 直接搜尋：從目前狀態直接找更短的路徑，但只接受「歷史步數」不超過上限的解，
+     *   讓備援路徑永遠維持在 HISTORY_LIMIT + 7 步以內，避免越轉越長
      */
+    const HISTORY_LIMIT = 12;
+
+    function planMoves(state, basePath, target) {
+      if (frontMatches(state, target) === 9) return [];
+      const fromBase = solveFromBase(target);
+      let best = fromBase ? simplifyMoves([...invertMoves(basePath), ...fromBase]) : null;
+
+      const depthLimit = Math.min(10, HISTORY_LIMIT - basePath.length, best ? best.length - 1 : 12);
+      if (depthLimit >= 1) {
+        const direct = beamSearch(state, target, best ? 220 : 1500, depthLimit);
+        if (direct) {
+          const d = simplifyMoves(direct);
+          if (!best || d.length < best.length) best = d;
+        }
+      }
+      if (best && frontMatches(applyMoves(state, best), target) === 9) return best;
+      return null;
+    }
+
+    // 快速版：只走備援路徑（從背景切回頁面、需要瞬間跳到正確畫面時使用）
+    function planMovesFast(state, basePath, target) {
+      if (frontMatches(state, target) === 9) return [];
+      const fromBase = solveFromBase(target);
+      if (fromBase) {
+        const p = simplifyMoves([...invertMoves(basePath), ...fromBase]);
+        if (frontMatches(applyMoves(state, p), target) === 9) return p;
+      }
+      return planMoves(state, basePath, target);
+    }
+    /* ===== SOLVER END ===== */
+
+    /* ==========================================================================
+     * 4. Three.js 場景、材質與幾何
+     * ========================================================================== */
     const container = document.getElementById('canvas-container');
-    const fallbackOverlay = document.getElementById('webgl-fallback');
-    const fallbackDetail = document.getElementById('webgl-error-detail');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x07090d);
 
-    function showWebGLFallback(reason) {
-      if (reason) {
-        fallbackDetail.textContent = `無法建立 WebGL 3D 繪圖環境（${reason}）。請確認電視瀏覽器已開啟硬體加速，或改用支援 WebGL 的瀏覽器開啟。`;
-      }
-      fallbackOverlay.classList.remove('hidden');
-    }
-
-    if (typeof THREE === 'undefined') {
-      showWebGLFallback('Three.js 程式庫載入失敗，請檢查網路連線');
-      throw new Error('Three.js not loaded');
-    }
-
-    let renderer = null;
-    try {
-      // 優先嘗試開啟抗鋸齒；若電視晶片不支援則自動降級為無抗鋸齒標準 WebGL
-      try {
-        renderer = new THREE.WebGLRenderer({
-          antialias: true,
-          alpha: false,
-          powerPreference: 'default'
-        });
-      } catch (e1) {
-        renderer = new THREE.WebGLRenderer({
-          antialias: false,
-          alpha: false
-        });
-      }
-    } catch (err) {
-      showWebGLFallback(err && err.message ? err.message : 'WebGL context 建立失敗');
-      throw err;
-    }
-
-    // 電視大螢幕上限鎖定 1.5 倍像素比，兼顧銳利度與流暢幀率
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.shadowMap.enabled = false;
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 4, 400);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.NoToneMapping;
     container.appendChild(renderer.domElement);
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x06080c);
-
-    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 350);
-
-    // 經典三點式高亮度攝影棚打光，在無重型陰影貼圖與 PMREM 下依然呈現鮮豔立體反光
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.65);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
-    keyLight.position.set(18, 24, 38);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.44));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.56);
+    keyLight.position.set(20, 26, 40);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 1024);
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 115;
+    keyLight.shadow.camera.left = -32;
+    keyLight.shadow.camera.right = 32;
+    keyLight.shadow.camera.top = 18;
+    keyLight.shadow.camera.bottom = -18;
+    keyLight.shadow.bias = -0.0006;
+    keyLight.shadow.normalBias = 0.03;
     scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.48);
-    fillLight.position.set(-22, -14, 24);
+    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.2);
+    fillLight.position.set(-24, -14, 26);
     scene.add(fillLight);
-
-    const rimLight = new THREE.DirectionalLight(0xffffff, 0.38);
-    rimLight.position.set(0, 20, -24);
+    const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.3);
+    rimLight.position.set(0, 22, -26);
     scene.add(rimLight);
 
-    // 鮮豔高飽和六色配置
-    const COLOR_PALETTE = {
-      'W': 0xffffff, // 純亮白 (#FFFFFF)
-      'R': 0xff1744, // 鮮猩紅 (#FF1744)
-      'O': 0xff6d00, // 亮橘橙 (#FF6D00)
-      'Y': 0xffd600, // 金絲黃 (#FFD600)
-      'G': 0x00e676, // 翡翠綠 (#00E676)
-      'B': 0x00b0ff  // 電光藍 (#00B0FF)
-    };
+    const COLOR_PALETTE = [0xffffff, 0xff1744, 0x00b0ff, 0x00e676, 0xff6d00, 0xffd600]; // 依 COLOR_CODES 順序 W R B G O Y
 
-    const EMISSIVE_TINT = {
-      'W': 0x1e222b,
-      'R': 0x33040d,
-      'O': 0x2e1200,
-      'Y': 0x292100,
-      'G': 0x002b14,
-      'B': 0x002133
-    };
-
-    function createGlossyStickerTexture() {
-      const size = 128;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-
-      ctx.fillStyle = '#0d0f14';
-      ctx.fillRect(0, 0, size, size);
-
-      const pad = 7;
-      const radius = 17;
-      const w = size - pad * 2;
-      const h = size - pad * 2;
-
-      ctx.beginPath();
-      ctx.moveTo(pad + radius, pad);
-      ctx.lineTo(pad + w - radius, pad);
-      ctx.quadraticCurveTo(pad + w, pad, pad + w, pad + radius);
-      ctx.lineTo(pad + w, pad + h - radius);
-      ctx.quadraticCurveTo(pad + w, pad + h, pad + w - radius, pad + h);
-      ctx.lineTo(pad + radius, pad + h);
-      ctx.quadraticCurveTo(pad, pad + h, pad, pad + h - radius);
-      ctx.lineTo(pad, pad + radius);
-      ctx.quadraticCurveTo(pad, pad, pad + radius, pad);
-      ctx.closePath();
-
-      const grad = ctx.createRadialGradient(size * 0.35, size * 0.3, 6, size * 0.5, size * 0.5, size * 0.68);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.86, '#f8fafc');
-      grad.addColorStop(1, '#e2e8f0');
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      return new THREE.CanvasTexture(canvas);
+    // 圓角方塊本體（以分段立方體推出圓角，法向量平滑）
+    function createRoundedBoxGeometry(size, radius, segments) {
+      const geo = new THREE.BoxGeometry(size, size, size, segments, segments, segments);
+      const pos = geo.attributes.position;
+      const nor = geo.attributes.normal;
+      const half = size / 2;
+      const inner = half - radius;
+      const v = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        c.set(
+          Math.max(-inner, Math.min(inner, v.x)),
+          Math.max(-inner, Math.min(inner, v.y)),
+          Math.max(-inner, Math.min(inner, v.z))
+        );
+        d.subVectors(v, c);
+        if (d.lengthSq() < 1e-12) continue;
+        d.normalize();
+        pos.setXYZ(i, c.x + d.x * radius, c.y + d.y * radius, c.z + d.z * radius);
+        nor.setXYZ(i, d.x, d.y, d.z);
+      }
+      return geo;
     }
 
-    const stickerTex = createGlossyStickerTexture();
-    const stickerMats = {};
-
-    // 採用 TV GPU 100% 相容的 MeshPhongMaterial，搭配高鏡面反光 (specular) 呈現亮面貼紙光澤
-    for (const [code, hex] of Object.entries(COLOR_PALETTE)) {
-      stickerMats[code] = new THREE.MeshPhongMaterial({
-        color: hex,
-        map: stickerTex,
-        emissive: EMISSIVE_TINT[code],
-        specular: 0xffffff,
-        shininess: 78
-      });
+    // 圓角方形貼紙
+    function createStickerGeometry(size, radius) {
+      const h = size / 2;
+      const s = new THREE.Shape();
+      s.moveTo(-h + radius, -h);
+      s.lineTo(h - radius, -h);
+      s.quadraticCurveTo(h, -h, h, -h + radius);
+      s.lineTo(h, h - radius);
+      s.quadraticCurveTo(h, h, h - radius, h);
+      s.lineTo(-h + radius, h);
+      s.quadraticCurveTo(-h, h, -h, h - radius);
+      s.lineTo(-h, -h + radius);
+      s.quadraticCurveTo(-h, -h, -h + radius, -h);
+      return new THREE.ShapeGeometry(s, 5);
     }
 
-    const darkPlasticMat = new THREE.MeshPhongMaterial({
-      color: 0x101217,
-      specular: 0x222630,
-      shininess: 22
-    });
-
-    const CUBIE_PITCH = 1.0;
     const CUBIE_SIZE = 0.96;
     const BASE_CUBE_WIDTH = 3.0;
-    const cubieGeometry = new THREE.BoxGeometry(CUBIE_SIZE, CUBIE_SIZE, CUBIE_SIZE);
+    const bodyGeometry = createRoundedBoxGeometry(CUBIE_SIZE, 0.07, 4);
+    const stickerGeometry = createStickerGeometry(0.82, 0.13);
 
-    /**
-     * ============================================================================
-     * 5. 單顆 3×3×3 實體魔術方塊控制器類別
-     * ============================================================================
-     */
-    class RubiksCubeUnit {
-      constructor(sceneRef, position, audioVolume = 1.0) {
-        this.root = new THREE.Group();
-        this.root.position.copy(position);
-        sceneRef.add(this.root);
+    const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x101217, roughness: 0.68, metalness: 0.1 });
+    const stickerMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.32,
+      metalness: 0.0,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.2,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4
+    });
 
-        this.audioVolume = audioVolume;
-        this.pivot = new THREE.Group();
-        this.root.add(this.pivot);
+    // 每個貼紙槽位在小方塊上的區域矩陣（旋轉 +Z 到該面法向量，再往外推到表面）
+    const STICKER_LOCAL = FACE_NORMALS.map((n) => {
+      const normal = new THREE.Vector3(n[0], n[1], n[2]);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+      return new THREE.Matrix4().compose(normal.clone().multiplyScalar(CUBIE_SIZE / 2 + 0.008), q, new THREE.Vector3(1, 1, 1));
+    });
 
-        this.logicalState = createBaseLogicalCube();
-        this.currentKey = grid3x3ToKey(ALL_WHITE_3X3);
-        this.moveHistory = [];
-        this.meshes = [];
-
-        this.moveQueue = [];
-        this.activeMove = null;
-        this.delayTimer = 0;
-
-        this._createCubieMeshes();
-      }
-
-      _createCubieMeshes() {
-        for (const m of this.meshes) {
-          this.root.remove(m);
-        }
-        this.meshes = [];
-
-        for (const c of this.logicalState) {
-          if (c.x === 0 && c.y === 0 && c.z === 0) continue;
-
-          const materials = [
-            c.colors.px ? stickerMats[c.colors.px] : darkPlasticMat,
-            c.colors.nx ? stickerMats[c.colors.nx] : darkPlasticMat,
-            c.colors.py ? stickerMats[c.colors.py] : darkPlasticMat,
-            c.colors.ny ? stickerMats[c.colors.ny] : darkPlasticMat,
-            c.colors.pz ? stickerMats[c.colors.pz] : darkPlasticMat,
-            c.colors.nz ? stickerMats[c.colors.nz] : darkPlasticMat
-          ];
-
-          const mesh = new THREE.Mesh(cubieGeometry, materials);
-          mesh.position.set(c.x * CUBIE_PITCH, c.y * CUBIE_PITCH, c.z * CUBIE_PITCH);
-          mesh.userData.grid = { x: c.x, y: c.y, z: c.z };
-
-          this.root.add(mesh);
-          this.meshes.push(mesh);
-        }
-      }
-
-      flushInstant() {
-        this.delayTimer = 0;
-        while (this.activeMove || this.moveQueue.length > 0) {
-          if (!this.activeMove) {
-            this._startNextMove(true);
-          }
-          if (this.activeMove) {
-            this._finishActiveMove();
-          }
-        }
-        this.pivot.rotation.set(0, 0, 0);
-        this.pivot.position.set(0, 0, 0);
-      }
-
-      transitionTo(targetGrid3x3, delaySec, sliceDur, gapPause, maxCapTime = 4.8) {
-        this.flushInstant();
-
-        const targetKey = grid3x3ToKey(targetGrid3x3);
-        const moves = planCubeMoves(this.currentKey, this.moveHistory, targetGrid3x3);
-        this.currentKey = targetKey;
-
-        if (moves.length === 0) return 0;
-
-        const n = moves.length;
-        const availableTime = Math.max(0.4, maxCapTime - delaySec);
-        const rawTime = n * sliceDur + Math.max(0, n - 1) * gapPause;
-
-        let finalSliceDur = sliceDur;
-        let finalGapPause = gapPause;
-        if (rawTime > availableTime) {
-          const factor = availableTime / rawTime;
-          finalSliceDur = Math.max(0.11, sliceDur * factor);
-          finalGapPause = Math.max(0.015, gapPause * factor);
-        }
-
-        this.delayTimer = delaySec;
-        this.moveQueue = moves.map(mv => ({
-          name: mv,
-          def: MOVE_DEFS[mv],
-          duration: finalSliceDur,
-          pauseAfter: finalGapPause
-        }));
-
-        return n;
-      }
-
-      _startNextMove(silent = false) {
-        if (this.moveQueue.length === 0) return;
-        const item = this.moveQueue.shift();
-
-        this.pivot.rotation.set(0, 0, 0);
-        this.pivot.position.set(0, 0, 0);
-
-        const sliceMeshes = [];
-        for (const mesh of this.meshes) {
-          if (mesh.userData.grid[item.def.axis] === item.def.layer) {
-            sliceMeshes.push(mesh);
-          }
-        }
-
-        for (const mesh of sliceMeshes) {
-          this.pivot.attach(mesh);
-        }
-
-        this.activeMove = {
-          ...item,
-          sliceMeshes,
-          elapsed: 0,
-          pauseElapsed: 0,
-          inPause: false
-        };
-
-        if (!silent) {
-          const pitch = 0.94 + Math.random() * 0.12;
-          clickAudio.playClick(this.audioVolume, pitch);
-        }
-      }
-
-      _finishActiveMove() {
-        const mv = this.activeMove;
-        if (!mv) return;
-
-        const targetAngle = mv.def.dir * (Math.PI / 2);
-        this.pivot.rotation[mv.def.axis] = targetAngle;
-        this.pivot.updateMatrixWorld();
-
-        const axisVec = new THREE.Vector3(
-          mv.def.axis === 'x' ? 1 : 0,
-          mv.def.axis === 'y' ? 1 : 0,
-          mv.def.axis === 'z' ? 1 : 0
-        );
-
-        for (const mesh of mv.sliceMeshes) {
-          this.root.attach(mesh);
-          const g = mesh.userData.grid;
-          const v = new THREE.Vector3(g.x, g.y, g.z);
-          v.applyAxisAngle(axisVec, targetAngle);
-          g.x = Math.round(v.x);
-          g.y = Math.round(v.y);
-          g.z = Math.round(v.z);
-          mesh.position.set(g.x * CUBIE_PITCH, g.y * CUBIE_PITCH, g.z * CUBIE_PITCH);
-        }
-
-        this.pivot.rotation.set(0, 0, 0);
-        this.logicalState = applyLogicalMove(this.logicalState, mv.name);
-
-        if (this.moveHistory.length > 0 && INVERSE_MOVE[this.moveHistory[this.moveHistory.length - 1]] === mv.name) {
-          this.moveHistory.pop();
-        } else {
-          this.moveHistory.push(mv.name);
-        }
-
-        this.activeMove = null;
-      }
-
-      update(dt) {
-        if (this.delayTimer > 0) {
-          this.delayTimer -= dt;
-          return;
-        }
-
-        if (!this.activeMove && this.moveQueue.length > 0) {
-          this._startNextMove(false);
-        }
-
-        if (this.activeMove) {
-          const m = this.activeMove;
-          if (!m.inPause) {
-            m.elapsed += dt;
-            const t = Math.min(1, m.elapsed / m.duration);
-            const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-            const targetAngle = m.def.dir * (Math.PI / 2);
-            this.pivot.rotation[m.def.axis] = targetAngle * eased;
-
-            if (t >= 1) {
-              this.pivot.rotation[m.def.axis] = targetAngle;
-              if (m.pauseAfter > 0 && this.moveQueue.length > 0) {
-                m.inPause = true;
-                m.pauseElapsed = 0;
-              } else {
-                this._finishActiveMove();
-              }
-            }
-          } else {
-            m.pauseElapsed += dt;
-            if (m.pauseElapsed >= m.pauseAfter) {
-              this._finishActiveMove();
-            }
-          }
-        }
-      }
-    }
-
-    /**
-     * ============================================================================
-     * 6. 一體化消光炭黑導角藝廊畫框（僅含 HH : MM 四位數＋中央冒號）
-     * ============================================================================
-     */
+    /* ==========================================================================
+     * 5. 版面：4 位數字 × (3×4) + 冒號 1×4 = 52 顆魔方，外加藝廊畫框
+     * ========================================================================== */
     const CUBE_GAP = 0.13;
     const CUBE_PITCH = BASE_CUBE_WIDTH + CUBE_GAP;
-
-    const DIGIT_COLS = 3;
-    const DIGIT_ROWS = 4;
-    const COLON_COLS = 1;
-
+    const DIGIT_COLS = 3, DIGIT_ROWS = 4;
     const DIGIT_W = DIGIT_COLS * CUBE_PITCH - CUBE_GAP;
     const DIGIT_H = DIGIT_ROWS * CUBE_PITCH - CUBE_GAP;
-    const COLON_W = COLON_COLS * CUBE_PITCH - CUBE_GAP;
+    const COLON_W = BASE_CUBE_WIDTH;
     const GROUP_GAP = 0.76;
-
     const INNER_W = DIGIT_W * 4 + COLON_W + GROUP_GAP * 4;
     const INNER_H = DIGIT_H;
-
-    const FRAME_PAD = 0.46;
-    const FRAME_BORDER = 0.98;
-    const FRAME_DEPTH = 3.85;
+    const FRAME_PAD = 0.46, FRAME_BORDER = 0.98, FRAME_DEPTH = 3.85;
 
     const h1CenterX = -INNER_W / 2 + DIGIT_W / 2;
     const h2CenterX = h1CenterX + DIGIT_W + GROUP_GAP;
@@ -1138,673 +825,787 @@
 
     function buildGalleryFrame() {
       const group = new THREE.Group();
-
-      const frameMat = new THREE.MeshPhongMaterial({
-        color: 0x0f1115,
-        specular: 0x262a34,
-        shininess: 30
-      });
-
-      const bezelTrimMat = new THREE.MeshPhongMaterial({
-        color: 0x1e222b,
-        specular: 0x3b4252,
-        shininess: 45
-      });
-
-      const backMat = new THREE.MeshBasicMaterial({
-        color: 0x050608
-      });
-
-      const boxInW = INNER_W + FRAME_PAD * 2;
-      const boxInH = INNER_H + FRAME_PAD * 2;
-      const boxOutW = boxInW + FRAME_BORDER * 2;
-      const boxOutH = boxInH + FRAME_BORDER * 2;
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x0f1115, roughness: 0.74, metalness: 0.16 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.52, metalness: 0.24 });
+      const backMat = new THREE.MeshStandardMaterial({ color: 0x07080b, roughness: 0.95 });
+      const inW = INNER_W + FRAME_PAD * 2, inH = INNER_H + FRAME_PAD * 2;
+      const outW = inW + FRAME_BORDER * 2, outH = inH + FRAME_BORDER * 2;
       const frameZ = 0.08;
-
-      const backBoard = new THREE.Mesh(new THREE.BoxGeometry(boxOutW, boxOutH, 0.44), backMat);
-      backBoard.position.set(0, 0, -BASE_CUBE_WIDTH / 2 - 0.32);
-      group.add(backBoard);
-
-      const topBar = new THREE.Mesh(new THREE.BoxGeometry(boxOutW, FRAME_BORDER, FRAME_DEPTH), frameMat);
-      topBar.position.set(0, boxInH / 2 + FRAME_BORDER / 2, frameZ);
-      group.add(topBar);
-
-      const botBar = new THREE.Mesh(new THREE.BoxGeometry(boxOutW, FRAME_BORDER, FRAME_DEPTH), frameMat);
-      botBar.position.set(0, -(boxInH / 2 + FRAME_BORDER / 2), frameZ);
-      group.add(botBar);
-
-      const leftBar = new THREE.Mesh(new THREE.BoxGeometry(FRAME_BORDER, boxInH, FRAME_DEPTH), frameMat);
-      leftBar.position.set(-(boxInW / 2 + FRAME_BORDER / 2), 0, frameZ);
-      group.add(leftBar);
-
-      const rightBar = new THREE.Mesh(new THREE.BoxGeometry(FRAME_BORDER, boxInH, FRAME_DEPTH), frameMat);
-      rightBar.position.set(boxInW / 2 + FRAME_BORDER / 2, 0, frameZ);
-      group.add(rightBar);
-
+      const add = (geo, mat, x, y, z, shadow = true) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.castShadow = shadow; m.receiveShadow = true;
+        group.add(m);
+      };
+      add(new THREE.BoxGeometry(outW, outH, 0.44), backMat, 0, 0, -BASE_CUBE_WIDTH / 2 - 0.32, false);
+      add(new THREE.BoxGeometry(outW, FRAME_BORDER, FRAME_DEPTH), frameMat, 0, inH / 2 + FRAME_BORDER / 2, frameZ);
+      add(new THREE.BoxGeometry(outW, FRAME_BORDER, FRAME_DEPTH), frameMat, 0, -(inH / 2 + FRAME_BORDER / 2), frameZ);
+      add(new THREE.BoxGeometry(FRAME_BORDER, inH, FRAME_DEPTH), frameMat, -(inW / 2 + FRAME_BORDER / 2), 0, frameZ);
+      add(new THREE.BoxGeometry(FRAME_BORDER, inH, FRAME_DEPTH), frameMat, inW / 2 + FRAME_BORDER / 2, 0, frameZ);
       const trimDepth = 0.25;
       const trimZ = frameZ + FRAME_DEPTH / 2 - trimDepth / 2 + 0.02;
-      const trimTop = new THREE.Mesh(new THREE.BoxGeometry(boxInW + 0.16, 0.08, trimDepth), bezelTrimMat);
-      trimTop.position.set(0, boxInH / 2 + 0.04, trimZ);
-      group.add(trimTop);
-
-      const trimBot = new THREE.Mesh(new THREE.BoxGeometry(boxInW + 0.16, 0.08, trimDepth), bezelTrimMat);
-      trimBot.position.set(0, -(boxInH / 2 + 0.04), trimZ);
-      group.add(trimBot);
-
-      const trimLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, boxInH, trimDepth), bezelTrimMat);
-      trimLeft.position.set(-(boxInW / 2 + 0.04), 0, trimZ);
-      group.add(trimLeft);
-
-      const trimRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, boxInH, trimDepth), bezelTrimMat);
-      trimRight.position.set(boxInW / 2 + 0.04, 0, trimZ);
-      group.add(trimRight);
-
+      add(new THREE.BoxGeometry(inW + 0.16, 0.08, trimDepth), trimMat, 0, inH / 2 + 0.04, trimZ, false);
+      add(new THREE.BoxGeometry(inW + 0.16, 0.08, trimDepth), trimMat, 0, -(inH / 2 + 0.04), trimZ, false);
+      add(new THREE.BoxGeometry(0.08, inH, trimDepth), trimMat, -(inW / 2 + 0.04), 0, trimZ, false);
+      add(new THREE.BoxGeometry(0.08, inH, trimDepth), trimMat, inW / 2 + 0.04, 0, trimZ, false);
       scene.add(group);
-      return { totalW: boxOutW, totalH: boxOutH };
+      return { totalW: outW, totalH: outH };
     }
-
     const frameMetrics = buildGalleryFrame();
 
-    /**
-     * ============================================================================
-     * 7. 建立全部 52 顆標準 3×3×3 實體魔術方塊
-     * ============================================================================
-     */
-    const allCubes = [];
+    /* ==========================================================================
+     * 6. 實例化渲染：1352 個小方塊本體 + 2808 張貼紙只需 2 次繪製呼叫
+     *    （原版每個小方塊 6 種材質，約 8000+ 次繪製呼叫，手機上非常吃力）
+     * ========================================================================== */
+    const CUBE_COUNT = 52;
+    const CUBIES_PER_CUBE = 26;
+    const bodyMesh = new THREE.InstancedMesh(bodyGeometry, bodyMaterial, CUBE_COUNT * CUBIES_PER_CUBE);
+    const stickerMesh = new THREE.InstancedMesh(stickerGeometry, stickerMaterial, CUBE_COUNT * SLOT_COUNT);
+    for (const m of [bodyMesh, stickerMesh]) {
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false; // 實例分布遠超出原始幾何包圍球
+      scene.add(m);
+    }
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    stickerMesh.receiveShadow = false;
 
+    let instancesDirty = true;
+    let solveBudgetDeadline = 0;
+    let solvesThisFrame = 0;
+
+    const _world = new THREE.Matrix4();
+    const _tmp = new THREE.Matrix4();
+    const _pivot = new THREE.Matrix4();
+    const AXIS_VECTORS = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    class RubiksCubeUnit {
+      constructor(index, position, audioVolume = 1.0) {
+        this.rootMatrix = new THREE.Matrix4().makeTranslation(position.x, position.y, position.z);
+        this.audioVolume = audioVolume;
+
+        this.state = createBaseState();
+        this.basePath = [];
+        this.currentTargetKey = 'WWWWWWWWW';
+
+        this.pending = null;       // 尚未規劃的目標（延遲到輪到它時才計算，分散運算負擔）
+        this.moveQueue = [];
+        this.activeMove = null;
+        this.delayTimer = 0;
+
+        // 建立 26 顆小方塊，貼紙依出廠槽位上色並固定跟著小方塊移動
+        this.cubies = [];
+        const byPos = new Map();
+        let bodyId = index * CUBIES_PER_CUBE;
+        for (let x = -1; x <= 1; x++) {
+          for (let y = -1; y <= 1; y++) {
+            for (let z = -1; z <= 1; z++) {
+              if (x === 0 && y === 0 && z === 0) continue;
+              const cubie = { local: new THREE.Matrix4().makeTranslation(x, y, z), bodyId: bodyId++, stickers: [] };
+              byPos.set(`${x},${y},${z}`, cubie);
+              this.cubies.push(cubie);
+            }
+          }
+        }
+        const color = new THREE.Color();
+        SLOTS.forEach((slot, i) => {
+          const id = index * SLOT_COUNT + i;
+          byPos.get(slot.p.join(',')).stickers.push({ id, local: STICKER_LOCAL[slot.face] });
+          stickerMesh.setColorAt(id, color.setHex(COLOR_PALETTE[slot.face]));
+        });
+        for (const c of this.cubies) this._writeCubie(c, null);
+      }
+
+      _writeCubie(cubie, pivot) {
+        _world.copy(this.rootMatrix);
+        if (pivot) _world.multiply(pivot);
+        _world.multiply(cubie.local);
+        bodyMesh.setMatrixAt(cubie.bodyId, _world);
+        for (const s of cubie.stickers) {
+          _tmp.multiplyMatrices(_world, s.local);
+          stickerMesh.setMatrixAt(s.id, _tmp);
+        }
+        instancesDirty = true;
+      }
+
+      get busy() {
+        return !!(this.pending || this.activeMove || this.moveQueue.length);
+      }
+
+      setTarget(grid3x3, delaySec, preset, maxCap) {
+        const target = gridToTarget(grid3x3);
+        const key = targetKey(target);
+        if (!this.pending && key === this.currentTargetKey) return;
+        this.flushInstant();
+        this.currentTargetKey = key;
+        this.pending = { target, delay: delaySec, preset, maxCap };
+        this.delayTimer = delaySec;
+      }
+
+      _plan(fast) {
+        const p = this.pending;
+        this.pending = null;
+        const moves = fast ? planMovesFast(this.state, this.basePath, p.target) : planMoves(this.state, this.basePath, p.target);
+        if (!moves || moves.length === 0) return;
+
+        this.state = applyMoves(this.state, moves);
+        this.basePath = simplifyMoves([...this.basePath, ...moves]);
+
+        // 步數過多時等比例加速，確保在時限內完成
+        const n = moves.length;
+        const available = Math.max(0.4, p.maxCap - p.delay);
+        const raw = n * p.preset.sliceDur + Math.max(0, n - 1) * p.preset.gapPause;
+        let dur = p.preset.sliceDur, gap = p.preset.gapPause;
+        if (raw > available) {
+          const f = available / raw;
+          dur = Math.max(0.11, dur * f);
+          gap = Math.max(0.015, gap * f);
+        }
+        this.moveQueue = moves.map((name) => ({ name, def: MOVE_DEFS[name], duration: dur, pauseAfter: gap }));
+      }
+
+      flushInstant() {
+        if (this.pending) this._plan(true);
+        this.delayTimer = 0;
+        while (this.activeMove || this.moveQueue.length) {
+          if (!this.activeMove) this._startNextMove(true);
+          this._finishActiveMove();
+        }
+      }
+
+      _startNextMove(silent) {
+        const item = this.moveQueue.shift();
+        if (!item) return;
+        const ai = AXIS_INDEX[item.def.axis];
+        const slice = this.cubies.filter((c) => Math.round(c.local.elements[12 + ai]) === item.def.layer);
+        this.activeMove = { ...item, slice, elapsed: 0, pauseElapsed: 0, inPause: false };
+        if (!silent) clickAudio.playClick(this.audioVolume, 0.94 + Math.random() * 0.12);
+      }
+
+      _finishActiveMove() {
+        const mv = this.activeMove;
+        if (!mv) return;
+        _pivot.makeRotationAxis(AXIS_VECTORS[mv.def.axis], mv.def.dir * Math.PI / 2);
+        for (const c of mv.slice) {
+          c.local.premultiply(_pivot);
+          const e = c.local.elements;
+          for (let i = 0; i < 16; i++) e[i] = Math.round(e[i]); // 消除浮點誤差累積
+          this._writeCubie(c, null);
+        }
+        this.activeMove = null;
+      }
+
+      // 回傳本幀是否有畫面變化
+      update(dt) {
+        if (this.pending) {
+          if (this.delayTimer > 0) { this.delayTimer -= dt; return false; }
+          if (solvesThisFrame > 0 && performance.now() > solveBudgetDeadline) return false; // 本幀運算預算已用完，下一幀再算
+          solvesThisFrame++;
+          this._plan(false);
+        }
+        if (!this.activeMove && this.moveQueue.length) this._startNextMove(false);
+        const m = this.activeMove;
+        if (!m) return false;
+
+        if (!m.inPause) {
+          m.elapsed += dt;
+          const t = Math.min(1, m.elapsed / m.duration);
+          _pivot.makeRotationAxis(AXIS_VECTORS[m.def.axis], m.def.dir * Math.PI / 2 * easeInOutCubic(t));
+          for (const c of m.slice) this._writeCubie(c, _pivot);
+          if (t >= 1) {
+            if (m.pauseAfter > 0 && this.moveQueue.length) { m.inPause = true; m.pauseElapsed = 0; }
+            else this._finishActiveMove();
+          }
+        } else {
+          m.pauseElapsed += dt;
+          if (m.pauseElapsed >= m.pauseAfter) this._finishActiveMove();
+        }
+        return true;
+      }
+    }
+
+    const allCubes = [];
     function createDigitUnitArray(centerX) {
       const grid = [];
       const startX = centerX - DIGIT_W / 2 + BASE_CUBE_WIDTH / 2;
       const startY = DIGIT_H / 2 - BASE_CUBE_WIDTH / 2;
-
       for (let r = 0; r < DIGIT_ROWS; r++) {
         grid[r] = [];
         for (let c = 0; c < DIGIT_COLS; c++) {
-          const cube = new RubiksCubeUnit(
-            scene,
-            new THREE.Vector3(startX + c * CUBE_PITCH, startY - r * CUBE_PITCH, 0),
-            1.0
-          );
+          const cube = new RubiksCubeUnit(allCubes.length, new THREE.Vector3(startX + c * CUBE_PITCH, startY - r * CUBE_PITCH, 0), 1.0);
           grid[r][c] = cube;
           allCubes.push(cube);
         }
       }
       return grid;
     }
-
     function createColonUnitArray(centerX) {
       const col = [];
       const startY = DIGIT_H / 2 - BASE_CUBE_WIDTH / 2;
-
       for (let r = 0; r < DIGIT_ROWS; r++) {
-        const cube = new RubiksCubeUnit(
-          scene,
-          new THREE.Vector3(centerX, startY - r * CUBE_PITCH, 0),
-          0.75
-        );
-        col[r] = cube;
+        const cube = new RubiksCubeUnit(allCubes.length, new THREE.Vector3(centerX, startY - r * CUBE_PITCH, 0), 0.75);
+        col.push(cube);
         allCubes.push(cube);
       }
       return col;
     }
-
     const unitH1 = createDigitUnitArray(h1CenterX);
     const unitH2 = createDigitUnitArray(h2CenterX);
     const unitColon = createColonUnitArray(colonCenterX);
     const unitM1 = createDigitUnitArray(m1CenterX);
     const unitM2 = createDigitUnitArray(m2CenterX);
+    stickerMesh.instanceColor.needsUpdate = true;
 
-    /**
-     * ============================================================================
-     * 8. 手指與電視滑鼠雙棲運鏡控制器
-     * 支援：單指慣性旋轉、雙指捏合縮放與平移、滑鼠左鍵旋轉、滾輪縮放、雙擊回正
-     * ============================================================================
-     */
-    let cameraMode = 'angled';
-
+    /* ==========================================================================
+     * 7. 觸控 / 滑鼠運鏡（單指慣性環繞、雙指縮放平移、雙擊回正）
+     * ========================================================================== */
+    let cameraMode = prefs.cameraMode === 'front' ? 'front' : 'angled';
+    const ANGLED = { yaw: THREE.MathUtils.degToRad(-16), pitch: THREE.MathUtils.degToRad(11) };
     const orbit = {
-      yaw: THREE.MathUtils.degToRad(-15),
-      pitch: THREE.MathUtils.degToRad(10),
-      dist: 60,
-      targetYaw: THREE.MathUtils.degToRad(-15),
-      targetPitch: THREE.MathUtils.degToRad(10),
-      targetDist: 60,
-      velYaw: 0,
-      velPitch: 0,
-      lookAt: new THREE.Vector3(0, 0, 0),
-      targetLookAt: new THREE.Vector3(0, 0, 0),
+      yaw: ANGLED.yaw, pitch: ANGLED.pitch, dist: 60,
+      targetYaw: ANGLED.yaw, targetPitch: ANGLED.pitch, targetDist: 60,
+      velYaw: 0, velPitch: 0,
+      lookAt: new THREE.Vector3(), targetLookAt: new THREE.Vector3(),
       mode: 'none',
-      lastX: 0,
-      lastY: 0,
-      lastMidX: 0,
-      lastMidY: 0,
-      lastPinch: 0,
-      lastTapTime: 0,
-      lastTapX: 0,
-      lastTapY: 0
+      lastX: 0, lastY: 0, lastMidX: 0, lastMidY: 0, lastPinch: 0,
+      tapStartTime: 0, tapStartX: 0, tapStartY: 0, tapMoved: false,
+      lastTapTime: 0, lastTapX: 0, lastTapY: 0
     };
+    let forceRender = true;
 
     function getFitDistance() {
-      const aspect = window.innerWidth / window.innerHeight;
+      const aspect = camera.aspect;
       const vFov = THREE.MathUtils.degToRad(camera.fov);
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-      const margin = aspect < 0.8 ? 1.24 : 1.18;
+      const margin = aspect < 0.8 ? 1.12 : 1.2;
       const dH = (frameMetrics.totalH * margin) / (2 * Math.tan(vFov / 2));
       const dW = (frameMetrics.totalW * margin) / (2 * Math.tan(hFov / 2));
       return Math.max(dH, dW);
     }
+    function clampDist(d) {
+      return Math.max(12, Math.min(getFitDistance() * 1.8, d));
+    }
 
     function resetCameraToMode(mode = cameraMode) {
       cameraMode = mode;
-      orbit.velYaw = 0;
-      orbit.velPitch = 0;
+      orbit.velYaw = orbit.velPitch = 0;
       orbit.targetLookAt.set(0, 0, 0);
       if (mode === 'angled') {
-        orbit.targetYaw = THREE.MathUtils.degToRad(-15);
-        orbit.targetPitch = THREE.MathUtils.degToRad(10);
+        orbit.targetYaw = ANGLED.yaw;
+        orbit.targetPitch = ANGLED.pitch;
         orbit.targetDist = getFitDistance();
       } else {
         orbit.targetYaw = 0;
         orbit.targetPitch = 0;
         orbit.targetDist = getFitDistance() * 0.96;
       }
+      // 環繞多圈後回正時走最短路徑
+      orbit.yaw = orbit.targetYaw + ((((orbit.yaw - orbit.targetYaw) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+      forceRender = true;
     }
 
+    const _right = new THREE.Vector3(), _up = new THREE.Vector3(), _fwd = new THREE.Vector3();
     function applyPanDelta(dx, dy) {
       const vFov = THREE.MathUtils.degToRad(camera.fov);
-      const worldHeight = 2 * orbit.dist * Math.tan(vFov / 2);
-      const scale = worldHeight / window.innerHeight;
-
-      const right = new THREE.Vector3();
-      const up = new THREE.Vector3();
-      const forward = new THREE.Vector3();
-      camera.getWorldDirection(forward);
-      right.crossVectors(forward, camera.up).normalize();
-      up.crossVectors(right, forward).normalize();
-
-      orbit.targetLookAt.addScaledVector(right, -dx * scale);
-      orbit.targetLookAt.addScaledVector(up, dy * scale);
-
+      const scale = (2 * orbit.dist * Math.tan(vFov / 2)) / (lastH || window.innerHeight);
+      camera.getWorldDirection(_fwd);
+      _right.crossVectors(_fwd, camera.up).normalize();
+      _up.crossVectors(_right, _fwd).normalize();
+      orbit.targetLookAt.addScaledVector(_right, -dx * scale);
+      orbit.targetLookAt.addScaledVector(_up, dy * scale);
       orbit.targetLookAt.x = Math.max(-24, Math.min(24, orbit.targetLookAt.x));
       orbit.targetLookAt.y = Math.max(-10, Math.min(10, orbit.targetLookAt.y));
       orbit.targetLookAt.z = Math.max(-6, Math.min(6, orbit.targetLookAt.z));
     }
 
-    function syncCamera(immediate = false) {
-      if (immediate) {
-        orbit.yaw = orbit.targetYaw;
-        orbit.pitch = orbit.targetPitch;
-        orbit.dist = orbit.targetDist;
-        orbit.lookAt.copy(orbit.targetLookAt);
-      }
-      const x = orbit.lookAt.x + orbit.dist * Math.sin(orbit.yaw) * Math.cos(orbit.pitch);
-      const y = orbit.lookAt.y + orbit.dist * Math.sin(orbit.pitch);
-      const z = orbit.lookAt.z + orbit.dist * Math.cos(orbit.yaw) * Math.cos(orbit.pitch);
-      camera.position.set(x, y, z);
+    function syncCamera() {
+      const cp = Math.cos(orbit.pitch);
+      camera.position.set(
+        orbit.lookAt.x + orbit.dist * Math.sin(orbit.yaw) * cp,
+        orbit.lookAt.y + orbit.dist * Math.sin(orbit.pitch),
+        orbit.lookAt.z + orbit.dist * Math.cos(orbit.yaw) * cp
+      );
       camera.lookAt(orbit.lookAt);
     }
 
-    orbit.targetDist = getFitDistance();
-    syncCamera(true);
+    resetCameraToMode(cameraMode);
+    orbit.yaw = orbit.targetYaw; orbit.pitch = orbit.targetPitch; orbit.dist = orbit.targetDist;
+    syncCamera();
 
-    // 滑鼠操作（支援電視滑鼠左鍵拖曳旋轉、右鍵平移、滾輪縮放、雙擊回正）
-    renderer.domElement.addEventListener('mousedown', (e) => {
-      orbit.velYaw = 0;
-      orbit.velPitch = 0;
-      orbit.mode = (e.button === 2 || e.shiftKey) ? 'pan' : 'rotate';
-      orbit.lastX = e.clientX;
-      orbit.lastY = e.clientY;
-    });
+    const gestureHint = document.getElementById('gesture-hint');
+    let hintHidden = false;
+    function hideGestureHint() {
+      if (hintHidden) return;
+      hintHidden = true;
+      gestureHint.classList.add('hidden');
+    }
+    setTimeout(hideGestureHint, 6000);
 
-    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    function rotateBy(dx, dy, k, inertia) {
+      const dYaw = -dx * k, dPitch = dy * k;
+      orbit.targetYaw += dYaw;
+      orbit.targetPitch = Math.max(-1.22, Math.min(1.22, orbit.targetPitch + dPitch));
+      orbit.velYaw = dYaw * inertia;
+      orbit.velPitch = dPitch * inertia;
+    }
 
-    window.addEventListener('mousemove', (e) => {
-      if (orbit.mode === 'none') return;
-      const dx = e.clientX - orbit.lastX;
-      const dy = e.clientY - orbit.lastY;
-      orbit.lastX = e.clientX;
-      orbit.lastY = e.clientY;
+    // 指標事件統一處理手指與滑鼠：1 指環繞、2 指捏合縮放 + 平移、雙擊回正、滑鼠右鍵/Shift 平移
+    const canvas = renderer.domElement;
+    const pointers = new Map();
 
-      if (orbit.mode === 'rotate') {
-        const dYaw = -dx * 0.0062;
-        const dPitch = dy * 0.0062;
-        orbit.targetYaw += dYaw;
-        orbit.targetPitch = Math.max(-1.22, Math.min(1.22, orbit.targetPitch + dPitch));
-        orbit.velYaw = dYaw * 0.65;
-        orbit.velPitch = dPitch * 0.65;
-      } else if (orbit.mode === 'pan') {
-        applyPanDelta(dx, dy);
+    function pinchInfo() {
+      const [a, b] = [...pointers.values()];
+      return { dist: Math.hypot(a.x - b.x, a.y - b.y), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2 };
+    }
+
+    function beginGesture() {
+      orbit.velYaw = orbit.velPitch = 0;
+      if (pointers.size >= 2) {
+        const p = pinchInfo();
+        orbit.mode = 'multi';
+        orbit.lastPinch = p.dist; orbit.lastMidX = p.midX; orbit.lastMidY = p.midY;
+        orbit.tapMoved = true;
+      } else if (pointers.size === 1) {
+        const p = [...pointers.values()][0];
+        orbit.mode = p.pan ? 'pan' : 'rotate';
+        orbit.lastX = p.x; orbit.lastY = p.y;
+      } else {
+        orbit.mode = 'none';
       }
-    });
+    }
 
-    window.addEventListener('mouseup', () => {
-      orbit.mode = 'none';
-    });
-
-    renderer.domElement.addEventListener('dblclick', () => {
-      resetCameraToMode(cameraMode);
-    });
-
-    renderer.domElement.addEventListener('wheel', (e) => {
+    canvas.addEventListener('pointerdown', (e) => {
+      hideGestureHint();
+      if (isSettingsOpen) setSettingsOpen(false);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey) });
+      if (pointers.size === 1) {
+        orbit.tapStartTime = performance.now();
+        orbit.tapStartX = e.clientX; orbit.tapStartY = e.clientY;
+        orbit.tapMoved = false;
+      }
+      beginGesture();
       e.preventDefault();
-      orbit.targetDist = Math.max(12, Math.min(135, orbit.targetDist + e.deltaY * 0.035));
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      p.x = e.clientX; p.y = e.clientY;
+      if (Math.hypot(e.clientX - orbit.tapStartX, e.clientY - orbit.tapStartY) > 10) orbit.tapMoved = true;
+
+      if (orbit.mode === 'multi' && pointers.size >= 2) {
+        const q = pinchInfo();
+        if (orbit.lastPinch > 0) {
+          orbit.targetDist = clampDist(orbit.targetDist * (orbit.lastPinch / Math.max(10, q.dist)));
+          applyPanDelta(q.midX - orbit.lastMidX, q.midY - orbit.lastMidY);
+        }
+        orbit.lastPinch = q.dist; orbit.lastMidX = q.midX; orbit.lastMidY = q.midY;
+      } else if (orbit.mode === 'rotate' || orbit.mode === 'pan') {
+        const dx = e.clientX - orbit.lastX, dy = e.clientY - orbit.lastY;
+        orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+        if (orbit.mode === 'pan') applyPanDelta(dx, dy);
+        else if (e.pointerType === 'mouse') rotateBy(dx, dy, 0.0062, 0.65);
+        else rotateBy(dx, dy, 0.0075, 0.75);
+      }
+      e.preventDefault();
+    });
+
+    function endPointer(e) {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.delete(e.pointerId);
+      const keepVel = pointers.size === 0 && orbit.mode === 'rotate';
+      const vy = orbit.velYaw, vp = orbit.velPitch;
+      beginGesture();
+      if (keepVel) { orbit.velYaw = vy; orbit.velPitch = vp; } // 放開後慣性滑行
+
+      if (pointers.size === 0 && e.type === 'pointerup' && e.pointerType !== 'mouse') {
+        // 只有快速且未移動的輕點才算點擊，連點兩下回正
+        const now = performance.now();
+        if (!orbit.tapMoved && now - orbit.tapStartTime < 260) {
+          orbit.velYaw = orbit.velPitch = 0;
+          const near = Math.hypot(orbit.tapStartX - orbit.lastTapX, orbit.tapStartY - orbit.lastTapY) < 40;
+          if (now - orbit.lastTapTime < 320 && near) {
+            resetCameraToMode(cameraMode);
+            orbit.lastTapTime = 0;
+          } else {
+            orbit.lastTapTime = now;
+            orbit.lastTapX = orbit.tapStartX; orbit.lastTapY = orbit.tapStartY;
+          }
+        }
+      }
+    }
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+    canvas.addEventListener('lostpointercapture', endPointer);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('dblclick', () => resetCameraToMode(cameraMode));
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      orbit.targetDist = clampDist(orbit.targetDist * Math.exp(e.deltaY * 0.0012));
     }, { passive: false });
 
-    // 手指多點觸控運鏡
-    renderer.domElement.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1) {
-        const t0 = e.touches[0];
-        const now = performance.now();
-        const tapDist = Math.hypot(t0.clientX - orbit.lastTapX, t0.clientY - orbit.lastTapY);
-        if (now - orbit.lastTapTime < 280 && tapDist < 36) {
-          resetCameraToMode(cameraMode);
-        }
-        orbit.lastTapTime = now;
-        orbit.lastTapX = t0.clientX;
-        orbit.lastTapY = t0.clientY;
+    // 在 App 內嵌預覽等環境，主動攔下觸控的預設捲動/縮放，讓手指手勢完整交給 3D 鏡頭
+    const swallowTouch = (e) => { if (e.cancelable) e.preventDefault(); };
+    canvas.addEventListener('touchstart', swallowTouch, { passive: false });
+    canvas.addEventListener('touchmove', swallowTouch, { passive: false });
+    canvas.addEventListener('touchend', swallowTouch, { passive: false });
 
-        orbit.velYaw = 0;
-        orbit.velPitch = 0;
-        orbit.mode = 'rotate';
-        orbit.lastX = t0.clientX;
-        orbit.lastY = t0.clientY;
-      } else if (e.touches.length >= 2) {
-        const t0 = e.touches[0];
-        const t1 = e.touches[1];
-        orbit.velYaw = 0;
-        orbit.velPitch = 0;
-        orbit.mode = 'multi';
-        orbit.lastPinch = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
-        orbit.lastMidX = (t0.clientX + t1.clientX) * 0.5;
-        orbit.lastMidY = (t0.clientY + t1.clientY) * 0.5;
-      }
-    }, { passive: true });
-
-    renderer.domElement.addEventListener('touchmove', (e) => {
-      if (e.touches.length === 1 && orbit.mode === 'rotate') {
-        const t0 = e.touches[0];
-        const dx = t0.clientX - orbit.lastX;
-        const dy = t0.clientY - orbit.lastY;
-        orbit.lastX = t0.clientX;
-        orbit.lastY = t0.clientY;
-
-        const dYaw = -dx * 0.0072;
-        const dPitch = dy * 0.0072;
-        orbit.targetYaw += dYaw;
-        orbit.targetPitch = Math.max(-1.22, Math.min(1.22, orbit.targetPitch + dPitch));
-        orbit.velYaw = dYaw * 0.72;
-        orbit.velPitch = dPitch * 0.72;
-      } else if (e.touches.length >= 2) {
-        const t0 = e.touches[0];
-        const t1 = e.touches[1];
-        const pinch = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
-        const midX = (t0.clientX + t1.clientX) * 0.5;
-        const midY = (t0.clientY + t1.clientY) * 0.5;
-
-        if (orbit.mode === 'multi' && orbit.lastPinch > 0) {
-          const zoomRatio = orbit.lastPinch / Math.max(10, pinch);
-          orbit.targetDist = Math.max(12, Math.min(135, orbit.targetDist * zoomRatio));
-          applyPanDelta(midX - orbit.lastMidX, midY - orbit.lastMidY);
-        }
-
-        orbit.mode = 'multi';
-        orbit.lastPinch = pinch;
-        orbit.lastMidX = midX;
-        orbit.lastMidY = midY;
-      }
-    }, { passive: true });
-
-    renderer.domElement.addEventListener('touchend', (e) => {
-      if (e.touches.length === 1) {
-        orbit.mode = 'rotate';
-        orbit.lastX = e.touches[0].clientX;
-        orbit.lastY = e.touches[0].clientY;
-        orbit.lastPinch = 0;
-      } else if (e.touches.length === 0) {
-        orbit.mode = 'none';
-        orbit.lastPinch = 0;
-      }
-    }, { passive: true });
-
-    // 立即繪製首幀確保畫面秒出
-    renderer.render(scene, camera);
-
-    /**
-     * ============================================================================
-     * 9. 時鐘邏輯、悠閒慢速層轉參數與中央冒號五色層轉循環
-     * ============================================================================
-     */
+    /* ==========================================================================
+     * 8. 時鐘邏輯
+     * ========================================================================== */
     const SPEED_PRESETS = {
-      slow:   { sliceDur: 0.48, gapPause: 0.06, waveStep: 0.11, maxCap: 4.8, hint: '每層 480ms · 從容清晰' },
-      medium: { sliceDur: 0.32, gapPause: 0.04, waveStep: 0.075, maxCap: 3.4, hint: '每層 320ms · 節奏均衡' },
+      slow:   { sliceDur: 0.48, gapPause: 0.06,  waveStep: 0.11,  maxCap: 4.8, hint: '每層 480ms · 從容清晰' },
+      medium: { sliceDur: 0.32, gapPause: 0.04,  waveStep: 0.075, maxCap: 3.4, hint: '每層 320ms · 節奏均衡' },
       fast:   { sliceDur: 0.20, gapPause: 0.025, waveStep: 0.045, maxCap: 2.3, hint: '每層 200ms · 俐落明快' }
     };
+    let currentSpeedKey = SPEED_PRESETS[prefs.speed] ? prefs.speed : 'slow';
+    let hour12 = !!prefs.hour12;
 
-    let currentSpeedKey = 'slow';
-
-    const displayed = {
-      h1: null,
-      h2: null,
-      m1: null,
-      m2: null,
-      colonColorIndex: -1
-    };
-
+    const displayed = { h1: null, h2: null, m1: null, m2: null, colonColorIndex: -1 };
     let clockMode = 'live';
     let simulatedDate = new Date();
     let demoAccumulator = 0;
     let colonTimer = 0;
-    let lastCheckedMinute = -1;
+    let lastMinuteStamp = '';
 
     const readoutTimeEl = document.getElementById('readout-time');
 
-    function extractDigitSub3x3(digitChar, r, c) {
-      const full = DIGIT_BITMAPS[digitChar] || DIGIT_BITMAPS['blank'];
-      const r0 = r * 3;
-      const c0 = c * 3;
-      return [
-        [full[r0][c0] ? 'R' : 'W',     full[r0][c0 + 1] ? 'R' : 'W',     full[r0][c0 + 2] ? 'R' : 'W'],
-        [full[r0 + 1][c0] ? 'R' : 'W', full[r0 + 1][c0 + 1] ? 'R' : 'W', full[r0 + 1][c0 + 2] ? 'R' : 'W'],
-        [full[r0 + 2][c0] ? 'R' : 'W', full[r0 + 2][c0 + 1] ? 'R' : 'W', full[r0 + 2][c0 + 2] ? 'R' : 'W']
-      ];
-    }
-
-    function updateDigitWithSpeed(grid, digitChar, instantSnap = false) {
+    function updateDigit(grid, digitChar) {
       const preset = SPEED_PRESETS[currentSpeedKey];
       for (let r = 0; r < DIGIT_ROWS; r++) {
         for (let c = 0; c < DIGIT_COLS; c++) {
-          const sub3x3 = extractDigitSub3x3(digitChar, r, c);
-          const delay = (r * DIGIT_COLS + c) * preset.waveStep;
-          grid[r][c].transitionTo(sub3x3, delay, preset.sliceDur, preset.gapPause, preset.maxCap);
-          if (instantSnap) grid[r][c].flushInstant();
+          grid[r][c].setTarget(extractDigitSub3x3(digitChar, r, c), (r * DIGIT_COLS + c) * preset.waveStep, preset, preset.maxCap);
         }
       }
     }
 
-    function cycleColonColor(nextIndex = null, instantSnap = false) {
-      if (nextIndex === null) {
-        nextIndex = (displayed.colonColorIndex + 1) % COLON_COLORS.length;
-      }
+    function cycleColonColor(nextIndex = null) {
+      if (nextIndex === null) nextIndex = (displayed.colonColorIndex + 1) % COLON_COLORS.length;
       if (displayed.colonColorIndex === nextIndex) return;
+      // 上一輪冒號還沒轉完就不硬切，避免動畫被瞬間截斷
+      if (displayed.colonColorIndex !== -1 && (unitColon[1].busy || unitColon[2].busy)) return;
       displayed.colonColorIndex = nextIndex;
-
-      const colorCode = COLON_COLORS[nextIndex];
-      const dotGrid = buildColonDotGrid3x3(colorCode);
+      const dot = buildColonDotGrid3x3(COLON_COLORS[nextIndex]);
       const preset = SPEED_PRESETS[currentSpeedKey];
-
-      unitColon[0].transitionTo(ALL_WHITE_3X3, 0, preset.sliceDur, preset.gapPause, preset.maxCap);
-      unitColon[3].transitionTo(ALL_WHITE_3X3, 0, preset.sliceDur, preset.gapPause, preset.maxCap);
-
-      unitColon[1].transitionTo(dotGrid, 0, preset.sliceDur, preset.gapPause, 3.6);
-      unitColon[2].transitionTo(dotGrid, 0.16, preset.sliceDur, preset.gapPause, 3.6);
-
-      if (instantSnap) {
-        unitColon.forEach(c => c.flushInstant());
-      }
+      unitColon[1].setTarget(dot, 0, preset, 3.6);
+      unitColon[2].setTarget(dot, 0.16, preset, 3.6);
     }
 
-    function applyHourMinute(dateObj, instantSnap = false) {
-      const hh = String(dateObj.getHours()).padStart(2, '0');
+    function formatTime(dateObj) {
+      let h = dateObj.getHours();
       const mm = String(dateObj.getMinutes()).padStart(2, '0');
-
-      readoutTimeEl.textContent = `${hh} : ${mm}`;
-
-      const h1 = hh[0], h2 = hh[1];
-      const m1 = mm[0], m2 = mm[1];
-      let anyDigitChanged = false;
-
-      if (displayed.h1 !== h1) {
-        displayed.h1 = h1;
-        updateDigitWithSpeed(unitH1, h1, instantSnap);
-        anyDigitChanged = true;
+      if (!hour12) {
+        const hh = String(h).padStart(2, '0');
+        return { digits: [hh[0], hh[1], mm[0], mm[1]], label: `${hh}:${mm}` };
       }
-      if (displayed.h2 !== h2) {
-        displayed.h2 = h2;
-        updateDigitWithSpeed(unitH2, h2, instantSnap);
-        anyDigitChanged = true;
-      }
-      if (displayed.m1 !== m1) {
-        displayed.m1 = m1;
-        updateDigitWithSpeed(unitM1, m1, instantSnap);
-        anyDigitChanged = true;
-      }
-      if (displayed.m2 !== m2) {
-        displayed.m2 = m2;
-        updateDigitWithSpeed(unitM2, m2, instantSnap);
-        anyDigitChanged = true;
-      }
-
-      if (displayed.colonColorIndex === -1) {
-        cycleColonColor(0, instantSnap);
-      } else if (anyDigitChanged) {
-        colonTimer = 0;
-        cycleColonColor(null, instantSnap);
-      }
+      const suffix = h < 12 ? '上午' : '下午';
+      h = h % 12 || 12;
+      const hh = String(h).padStart(2, '0');
+      return { digits: [h < 10 ? 'blank' : hh[0], hh[1], mm[0], mm[1]], label: `${suffix} ${h}:${mm}` };
     }
 
-    preSolveAllClockPatterns();
-    const initNow = new Date();
-    lastCheckedMinute = initNow.getMinutes();
-    applyHourMinute(initNow, false);
+    function applyTime(dateObj, instantSnap = false) {
+      const { digits, label } = formatTime(dateObj);
+      readoutTimeEl.textContent = label;
+      container.setAttribute('aria-label', `魔方時鐘，現在顯示 ${label}`);
 
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && clockMode === 'live') {
-        const now = new Date();
-        lastCheckedMinute = now.getMinutes();
-        applyHourMinute(now, true);
+      const units = [unitH1, unitH2, unitM1, unitM2];
+      const keys = ['h1', 'h2', 'm1', 'm2'];
+      let anyChanged = false;
+      for (let i = 0; i < 4; i++) {
+        if (displayed[keys[i]] !== digits[i]) {
+          displayed[keys[i]] = digits[i];
+          updateDigit(units[i], digits[i]);
+          anyChanged = true;
+        }
       }
-    });
+      if (displayed.colonColorIndex === -1) {
+        cycleColonColor(0);
+      } else if (anyChanged) {
+        colonTimer = 0;
+        cycleColonColor(null);
+      }
+      if (instantSnap) allCubes.forEach((c) => c.flushInstant());
+    }
 
-    /**
-     * ============================================================================
-     * 10. 設定抽屜互動控制
-     * ============================================================================
-     */
-    const btnToggleSettings = document.getElementById('btn-toggle-settings');
-    const settingsPanel = document.getElementById('settings-panel');
-    const modeBadge = document.getElementById('mode-badge');
-    const btnModeLive = document.getElementById('btn-mode-live');
-    const btnModeDemo = document.getElementById('btn-mode-demo');
-    const btnStepMinute = document.getElementById('btn-step-minute');
+    function minuteStamp(d) {
+      return `${d.getHours()}:${d.getMinutes()}`;
+    }
 
-    const btnSpeedSlow = document.getElementById('btn-speed-slow');
-    const btnSpeedMedium = document.getElementById('btn-speed-medium');
-    const btnSpeedFast = document.getElementById('btn-speed-fast');
-    const speedHint = document.getElementById('speed-hint');
+    /* ==========================================================================
+     * 9. 設定面板
+     * ========================================================================== */
+    const $ = (id) => document.getElementById(id);
+    const btnToggleSettings = $('btn-toggle-settings');
+    const settingsPanel = $('settings-panel');
+    const modeBadge = $('mode-badge');
 
-    const btnViewAngled = document.getElementById('btn-view-angled');
-    const btnViewFront = document.getElementById('btn-view-front');
-    const btnViewReset = document.getElementById('btn-view-reset');
-    const btnSound = document.getElementById('btn-sound');
-    const soundDot = document.getElementById('sound-dot');
-    const soundText = document.getElementById('sound-text');
+    function setPressed(map, activeKey) {
+      for (const [key, el] of Object.entries(map)) el.setAttribute('aria-pressed', String(key === activeKey));
+    }
 
     let isSettingsOpen = false;
-
     function setSettingsOpen(open) {
       isSettingsOpen = open;
       btnToggleSettings.setAttribute('aria-expanded', String(open));
-      if (open) {
-        settingsPanel.classList.remove('settings-collapsed');
-      } else {
-        settingsPanel.classList.add('settings-collapsed');
-      }
+      settingsPanel.classList.toggle('collapsed', !open);
     }
+    btnToggleSettings.addEventListener('click', (e) => { e.stopPropagation(); setSettingsOpen(!isSettingsOpen); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isSettingsOpen) setSettingsOpen(false); });
 
-    btnToggleSettings.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setSettingsOpen(!isSettingsOpen);
-    });
-
-    renderer.domElement.addEventListener('mousedown', () => {
-      if (isSettingsOpen) setSettingsOpen(false);
-    });
-    renderer.domElement.addEventListener('touchstart', () => {
-      if (isSettingsOpen) setSettingsOpen(false);
-    }, { passive: true });
-
+    const modeButtons = { live: $('btn-mode-live'), demo: $('btn-mode-demo') };
     function updateModeUI(mode) {
       clockMode = mode;
-      const activeBtn = 'px-2.5 py-2 rounded-xl bg-[#FF1744] text-white text-xs font-semibold shadow-sm transition-all cursor-pointer';
-      const normalBtn = 'px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-200 text-xs font-medium transition-all cursor-pointer';
-
-      btnModeLive.className = mode === 'live' ? activeBtn : normalBtn;
-      btnModeDemo.className = mode === 'demo' ? activeBtn : normalBtn;
-
-      if (mode === 'live') {
-        modeBadge.textContent = '即時系統時間';
-        modeBadge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-semibold';
-      } else if (mode === 'preview') {
-        modeBadge.textContent = '手動預覽模式';
-        modeBadge.className = 'px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold';
-      } else {
-        modeBadge.textContent = '快速演示 (每8秒)';
-        modeBadge.className = 'px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[11px] font-semibold';
-      }
+      setPressed(modeButtons, mode);
+      const labels = { live: '即時系統時間', demo: '快速演示 (每 8 秒)', preview: '手動預覽模式' };
+      modeBadge.textContent = labels[mode];
+      modeBadge.className = `badge ${mode}`;
     }
-
-    btnModeLive.addEventListener('click', () => {
+    modeButtons.live.addEventListener('click', () => {
       updateModeUI('live');
       const now = new Date();
-      lastCheckedMinute = now.getMinutes();
-      applyHourMinute(now, false);
+      lastMinuteStamp = minuteStamp(now);
+      applyTime(now);
     });
-
-    btnModeDemo.addEventListener('click', () => {
-      if (clockMode === 'live') {
-        simulatedDate = new Date();
-      }
+    modeButtons.demo.addEventListener('click', () => {
+      if (clockMode === 'live') simulatedDate = new Date();
       demoAccumulator = 0;
       updateModeUI('demo');
       simulatedDate = new Date(simulatedDate.getTime() + 60000);
-      applyHourMinute(simulatedDate, false);
+      applyTime(simulatedDate);
     });
-
-    btnStepMinute.addEventListener('click', () => {
-      if (clockMode === 'live') {
-        simulatedDate = new Date();
-      }
+    $('btn-step-minute').addEventListener('click', () => {
+      if (clockMode === 'live') simulatedDate = new Date();
       updateModeUI('preview');
       simulatedDate = new Date(simulatedDate.getTime() + 60000);
-      applyHourMinute(simulatedDate, false);
+      applyTime(simulatedDate);
     });
 
+    const hourButtons = { h24: $('btn-h24'), h12: $('btn-h12') };
+    function setHourFormat(is12, apply = true) {
+      hour12 = is12;
+      prefs.hour12 = is12; savePrefs();
+      setPressed(hourButtons, is12 ? 'h12' : 'h24');
+      if (apply) applyTime(clockMode === 'live' ? new Date() : simulatedDate);
+    }
+    hourButtons.h24.addEventListener('click', () => setHourFormat(false));
+    hourButtons.h12.addEventListener('click', () => setHourFormat(true));
+
+    const speedButtons = { slow: $('btn-speed-slow'), medium: $('btn-speed-medium'), fast: $('btn-speed-fast') };
     function setSpeedPreset(key) {
       currentSpeedKey = key;
-      const activeBtn = 'px-2 py-2 rounded-xl bg-[#FF1744] text-white text-xs font-semibold shadow-sm transition-all cursor-pointer';
-      const normalBtn = 'px-2 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-200 text-xs font-medium transition-all cursor-pointer';
-
-      btnSpeedSlow.className = key === 'slow' ? activeBtn : normalBtn;
-      btnSpeedMedium.className = key === 'medium' ? activeBtn : normalBtn;
-      btnSpeedFast.className = key === 'fast' ? activeBtn : normalBtn;
-      speedHint.textContent = SPEED_PRESETS[key].hint;
+      prefs.speed = key; savePrefs();
+      setPressed(speedButtons, key);
+      $('speed-hint').textContent = SPEED_PRESETS[key].hint;
     }
+    for (const key of Object.keys(speedButtons)) speedButtons[key].addEventListener('click', () => setSpeedPreset(key));
 
-    btnSpeedSlow.addEventListener('click', () => setSpeedPreset('slow'));
-    btnSpeedMedium.addEventListener('click', () => setSpeedPreset('medium'));
-    btnSpeedFast.addEventListener('click', () => setSpeedPreset('fast'));
-
-    function updateCameraButtons(mode) {
-      const activeCam = 'px-2 py-2 rounded-xl bg-white/20 border border-white/25 text-white text-xs font-semibold transition-all cursor-pointer';
-      const normalCam = 'px-2 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-300 text-xs font-medium transition-all cursor-pointer';
-      btnViewAngled.className = mode === 'angled' ? activeCam : normalCam;
-      btnViewFront.className = mode === 'front' ? activeCam : normalCam;
+    const viewButtons = { angled: $('btn-view-angled'), front: $('btn-view-front') };
+    function setView(mode) {
+      prefs.cameraMode = mode; savePrefs();
+      setPressed(viewButtons, mode);
+      resetCameraToMode(mode);
     }
+    viewButtons.angled.addEventListener('click', () => setView('angled'));
+    viewButtons.front.addEventListener('click', () => setView('front'));
+    $('btn-view-reset').addEventListener('click', () => resetCameraToMode(cameraMode));
 
-    btnViewAngled.addEventListener('click', () => {
-      updateCameraButtons('angled');
-      resetCameraToMode('angled');
-    });
-
-    btnViewFront.addEventListener('click', () => {
-      updateCameraButtons('front');
-      resetCameraToMode('front');
-    });
-
-    btnViewReset.addEventListener('click', () => {
-      resetCameraToMode(cameraMode);
-    });
-
+    const btnSound = $('btn-sound');
     btnSound.addEventListener('click', () => {
-      const enabled = clickAudio.toggle();
-      if (enabled) {
-        soundText.textContent = '開啟';
-        soundDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        btnSound.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-xs font-semibold text-emerald-200 transition-all cursor-pointer';
-        clickAudio.playClick(0.95, 1.0);
-      } else {
-        soundText.textContent = '靜音';
-        soundDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
-        btnSound.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-zinc-300 transition-all cursor-pointer';
+      const on = clickAudio.toggle();
+      btnSound.setAttribute('aria-pressed', String(on));
+      $('sound-text').textContent = on ? '開啟' : '靜音';
+      if (on) clickAudio.playClick(0.95, 1.0);
+    });
+
+    // 螢幕常亮（Screen Wake Lock API；切回頁面時自動重新取得）
+    const btnWake = $('btn-wake');
+    const wakeText = $('wake-text');
+    let wakeWanted = false;
+    let wakeLock = null;
+    async function acquireWakeLock() {
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      } catch (err) {
+        wakeWanted = false;
+        btnWake.setAttribute('aria-pressed', 'false');
+        wakeText.textContent = '無法啟用';
       }
+    }
+    if (!('wakeLock' in navigator)) {
+      btnWake.disabled = true;
+      wakeText.textContent = '不支援';
+    } else {
+      btnWake.addEventListener('click', async () => {
+        wakeWanted = !wakeWanted;
+        btnWake.setAttribute('aria-pressed', String(wakeWanted));
+        wakeText.textContent = wakeWanted ? '開啟' : '關閉';
+        if (wakeWanted) await acquireWakeLock();
+        else if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+      });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      if (wakeWanted && !wakeLock) acquireWakeLock();
+      if (clockMode === 'live') {
+        const now = new Date();
+        lastMinuteStamp = minuteStamp(now);
+        applyTime(now, true); // 從背景回來直接跳到正確時間，不補播動畫
+      }
+      clock.getDelta();
+      forceRender = true;
     });
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+    let lastW = 0, lastH = 0;
+    function syncViewportSize() {
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      if (!w || !h || (w === lastW && h === lastH)) return;
+      lastW = w; lastH = h;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setSize(w, h, false);
       orbit.targetDist = getFitDistance() * (cameraMode === 'front' ? 0.96 : 1.0);
-    });
+      forceRender = true;
+    }
+    window.addEventListener('resize', syncViewportSize);
 
-    /**
-     * ============================================================================
-     * 11. 主動畫與慣性運鏡迴圈
-     * ============================================================================
-     */
+    // iOS：攔截整頁捏合縮放，雙指只用來縮放鏡頭
+    const blockGesture = (e) => e.preventDefault();
+    document.addEventListener('gesturestart', blockGesture, { passive: false });
+    document.addEventListener('gesturechange', blockGesture, { passive: false });
+    document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+    // 套用已儲存的偏好
+    setSpeedPreset(currentSpeedKey);
+    setHourFormat(hour12, false);
+    setPressed(viewButtons, cameraMode);
+
+    /* ==========================================================================
+     * 10. 主迴圈：只有在畫面真的有變化時才重新繪製（省電、手機不發燙）
+     * ========================================================================== */
     const clock = new THREE.Clock();
+    const EPS = 1e-4;
+
+    function approach(cur, target, k) {
+      const d = target - cur;
+      return Math.abs(d) < EPS ? target : cur + d * k;
+    }
 
     function animate() {
       requestAnimationFrame(animate);
-
       const dt = Math.min(clock.getDelta(), 0.05);
+      syncViewportSize();
 
       if (clockMode === 'live') {
         const now = new Date();
-        const min = now.getMinutes();
-        if (min !== lastCheckedMinute) {
-          lastCheckedMinute = min;
-          applyHourMinute(now, false);
+        const stamp = minuteStamp(now);
+        if (stamp !== lastMinuteStamp) {
+          lastMinuteStamp = stamp;
+          applyTime(now);
         }
       } else if (clockMode === 'demo') {
         demoAccumulator += dt;
         if (demoAccumulator >= 8.0) {
           demoAccumulator = 0;
           simulatedDate = new Date(simulatedDate.getTime() + 60000);
-          applyHourMinute(simulatedDate, false);
+          applyTime(simulatedDate);
         }
       }
 
       colonTimer += dt;
       if (colonTimer >= 5.0) {
         colonTimer = 0;
-        cycleColonColor(null, false);
+        cycleColonColor(null);
       }
 
+      solveBudgetDeadline = performance.now() + 8;
+      solvesThisFrame = 0;
+      let changed = forceRender;
       for (let i = 0; i < allCubes.length; i++) {
-        allCubes[i].update(dt);
+        if (allCubes[i].update(dt)) changed = true;
       }
 
-      if (orbit.mode === 'none') {
-        if (Math.abs(orbit.velYaw) > 0.00005 || Math.abs(orbit.velPitch) > 0.00005) {
-          orbit.targetYaw += orbit.velYaw;
-          orbit.targetPitch = Math.max(-1.22, Math.min(1.22, orbit.targetPitch + orbit.velPitch));
-          const damping = Math.exp(-6.5 * dt);
-          orbit.velYaw *= damping;
-          orbit.velPitch *= damping;
-        }
+      if (orbit.mode === 'none' && (Math.abs(orbit.velYaw) > 0.00005 || Math.abs(orbit.velPitch) > 0.00005)) {
+        orbit.targetYaw += orbit.velYaw;
+        orbit.targetPitch = Math.max(-1.22, Math.min(1.22, orbit.targetPitch + orbit.velPitch));
+        const damping = Math.exp(-6.5 * dt);
+        orbit.velYaw *= damping;
+        orbit.velPitch *= damping;
       }
 
-      const smooth = 1 - Math.exp(-10 * dt);
-      orbit.yaw += (orbit.targetYaw - orbit.yaw) * smooth;
-      orbit.pitch += (orbit.targetPitch - orbit.pitch) * smooth;
-      orbit.dist += (orbit.targetDist - orbit.dist) * smooth;
-      orbit.lookAt.lerp(orbit.targetLookAt, smooth);
-      syncCamera(false);
+      const k = 1 - Math.exp(-10 * dt);
+      const before = orbit.yaw + orbit.pitch * 3 + orbit.dist * 7 + orbit.lookAt.x * 11 + orbit.lookAt.y * 13 + orbit.lookAt.z * 17;
+      orbit.yaw = approach(orbit.yaw, orbit.targetYaw, k);
+      orbit.pitch = approach(orbit.pitch, orbit.targetPitch, k);
+      orbit.dist = approach(orbit.dist, orbit.targetDist, k);
+      orbit.lookAt.x = approach(orbit.lookAt.x, orbit.targetLookAt.x, k);
+      orbit.lookAt.y = approach(orbit.lookAt.y, orbit.targetLookAt.y, k);
+      orbit.lookAt.z = approach(orbit.lookAt.z, orbit.targetLookAt.z, k);
+      const after = orbit.yaw + orbit.pitch * 3 + orbit.dist * 7 + orbit.lookAt.x * 11 + orbit.lookAt.y * 13 + orbit.lookAt.z * 17;
+      if (after !== before) { syncCamera(); changed = true; }
 
-      renderer.render(scene, camera);
+      if (instancesDirty) {
+        bodyMesh.instanceMatrix.needsUpdate = true;
+        stickerMesh.instanceMatrix.needsUpdate = true;
+        instancesDirty = false;
+        changed = true;
+      }
+
+      if (changed) {
+        renderer.render(scene, camera);
+        forceRender = false;
+      }
     }
 
+    // 啟動：從全白狀態轉出目前時間
+    lastMinuteStamp = minuteStamp(new Date());
+    applyTime(new Date());
     animate();
+
+    // 供除錯檢查用：回傳每顆魔方正面是否吻合目標
+    window.__rubiksClockDebug = {
+      verify() {
+        let ok = 0, bad = 0;
+        for (const c of allCubes) {
+          if (c.busy) continue;
+          const front = [];
+          for (let i = 0; i < 9; i++) front.push(COLOR_CODES[c.state[FRONT_SLOTS[i]]]);
+          front.join('') === c.currentTargetKey ? ok++ : bad++;
+        }
+        return { ok, bad, busy: allCubes.filter((c) => c.busy).length };
+      },
+      // 直接從實際 3D 貼紙矩陣讀出正面顏色，驗證畫面與邏輯一致
+      verifyVisual() {
+        const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), n = new THREE.Vector3();
+        let ok = 0, bad = 0;
+        for (const c of allCubes) {
+          if (c.busy) continue;
+          const front = Array(9).fill('?');
+          for (const cubie of c.cubies) {
+            for (const s of cubie.stickers) {
+              m.multiplyMatrices(cubie.local, s.local);
+              m.decompose(p, q, sc);
+              n.set(0, 0, 1).applyQuaternion(q);
+              if (n.z > 0.99 && p.z > 1.4) {
+                const idx = (1 - Math.round(p.y)) * 3 + (Math.round(p.x) + 1);
+                front[idx] = COLOR_CODES[SLOTS[s.id % SLOT_COUNT].face];
+              }
+            }
+          }
+          front.join('') === c.currentTargetKey ? ok++ : bad++;
+        }
+        return { ok, bad };
+      }
+    };
+  })();
   </script>
 </body>
 </html>
