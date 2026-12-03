@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>𓃥 白六 魔方時鐘</title>
+  <title>𓃥 白六 魔方時鐘 (TV / Mobile)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,7 +22,7 @@
       height: 100%;
       overflow: hidden;
       overscroll-behavior: none;
-      background-color: #07090d;
+      background-color: #06080c;
       font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     #canvas-container {
@@ -53,13 +53,27 @@
 </head>
 <body class="text-slate-100 antialiased">
 
-  <!-- 3D 畫布容器（touch-action: none 確保手指運鏡不被瀏覽器捲動攔截） -->
+  <!-- 3D 畫布容器 -->
   <div id="canvas-container"></div>
+
+  <!-- WebGL 容錯提示卡片（僅當電視瀏覽器停用硬體加速或渲染器建立失敗時顯示） -->
+  <div id="webgl-fallback" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-zinc-950/95">
+    <div class="max-w-md w-full p-6 rounded-2xl bg-zinc-900 border border-white/15 shadow-2xl text-center">
+      <div class="text-3xl mb-3 text-[#FF1744]">𓃥</div>
+      <h2 class="text-lg font-bold text-white mb-2">電視瀏覽器尚未啟用 3D 硬體加速</h2>
+      <p id="webgl-error-detail" class="text-xs sm:text-sm text-zinc-300 leading-relaxed mb-4">
+        無法建立 WebGL 3D 繪圖環境。請檢查電視瀏覽器設定中的「硬體加速 (Hardware Acceleration)」是否開啟，或改用支援 WebGL 的瀏覽器（如 TV Bro / Chrome）開啟本頁面。
+      </p>
+      <button onclick="location.reload()" class="px-5 py-2.5 rounded-xl bg-[#FF1744] hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+        重新載入頁面
+      </button>
+    </div>
+  </div>
 
   <!-- 左上角品牌識別：𓃥 白六 -->
   <header class="fixed top-4 left-4 sm:top-5 sm:left-6 z-20 pointer-events-none">
-    <div class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-zinc-950/75 backdrop-blur-xl border border-white/15 shadow-2xl">
-      <span class="text-lg sm:text-xl leading-none text-[#FF1744] drop-shadow-[0_0_10px_rgba(255,23,68,0.85)]">𓃥</span>
+    <div class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-zinc-950/80 border border-white/15 shadow-2xl">
+      <span class="text-lg sm:text-xl leading-none text-[#FF1744]">𓃥</span>
       <div class="flex items-baseline gap-2">
         <span class="text-sm sm:text-base font-bold tracking-widest text-white">白六</span>
         <span class="hidden sm:inline text-[11px] text-zinc-400 tracking-wider">RUBIK'S MOSAIC CLOCK</span>
@@ -69,7 +83,7 @@
 
   <!-- 右上角預設收合設定按鈕與展開抽屜 -->
   <aside class="fixed top-4 right-4 sm:top-5 sm:right-6 z-30 flex flex-col items-end gap-2.5">
-    <button id="btn-toggle-settings" class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-zinc-950/80 hover:bg-zinc-900/95 active:scale-95 backdrop-blur-xl border border-white/15 text-xs sm:text-sm font-medium text-zinc-100 shadow-2xl transition-all cursor-pointer" aria-expanded="false">
+    <button id="btn-toggle-settings" class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-zinc-950/85 hover:bg-zinc-900 active:scale-95 border border-white/15 text-xs sm:text-sm font-medium text-zinc-100 shadow-2xl transition-all cursor-pointer" aria-expanded="false">
       <svg class="w-4 h-4 text-[#FF1744]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
         <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -77,7 +91,7 @@
       <span>設定</span>
     </button>
 
-    <div id="settings-panel" class="settings-panel settings-collapsed w-[300px] sm:w-[330px] p-4 rounded-2xl bg-zinc-950/90 backdrop-blur-2xl border border-white/15 shadow-2xl flex flex-col gap-3.5">
+    <div id="settings-panel" class="settings-panel settings-collapsed w-[300px] sm:w-[330px] p-4 rounded-2xl bg-zinc-950/95 border border-white/15 shadow-2xl flex flex-col gap-3.5">
 
       <!-- 當前顯示時間與模式 -->
       <div class="flex items-center justify-between pb-2.5 border-b border-white/10">
@@ -130,7 +144,7 @@
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold text-zinc-400">運鏡視角</span>
-          <span class="text-[10px] text-zinc-500">單指環繞 · 雙指縮放平移</span>
+          <span class="text-[10px] text-zinc-500">拖曳環繞 · 滾輪縮放 · 雙擊回正</span>
         </div>
         <div class="grid grid-cols-3 gap-1.5">
           <button id="btn-view-angled" class="px-2 py-2 rounded-xl bg-white/20 border border-white/25 text-white text-xs font-semibold transition-all cursor-pointer">
@@ -160,7 +174,7 @@
     </div>
   </aside>
 
-  <!-- Three.js r128 -->
+  <!-- 經典穩定 Three.js r128 UMD CDN（無 importmap / module 相依性，100% 電視 WebView 相容） -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
   <script>
@@ -226,7 +240,7 @@
           gain.connect(this.ctx.destination);
           noise.start(now);
         } catch (err) {
-          // 忽略瀏覽器音訊限制
+          // 忽略電視瀏覽器音訊限制
         }
       }
     }
@@ -235,14 +249,7 @@
 
     /**
      * ============================================================================
-     * 2. 點陣字型與中央五色循環冒號配置
-     * 基準六色配置：
-     * 'W' = 純亮白 (#FFFFFF) - Front (+Z)
-     * 'R' = 鮮猩紅 (#FF1744) - Up (+Y)
-     * 'B' = 電光藍 (#00B0FF) - Right (+X)
-     * 'G' = 翡翠綠 (#00E676) - Left (-X)
-     * 'O' = 亮橘橙 (#FF6D00) - Down (-Y)
-     * 'Y' = 金絲黃 (#FFD600) - Back (-Z)
+     * 2. 3×4 魔術方塊陣列字型（每位數 9×12 貼紙解析度）與中央五色循環冒號配置
      * ============================================================================
      */
     const DIGIT_BITMAPS = {
@@ -410,12 +417,12 @@
      * ============================================================================
      * 3. 18 種單層 90 度切片旋轉定義與 9/9 零雜色精準求解器
      * 基準六色配置：
-     * Front (+Z) = 'W' (純亮白)
-     * Up    (+Y) = 'R' (鮮猩紅)
-     * Right (+X) = 'B' (電光藍)
-     * Left  (-X) = 'G' (翡翠綠)
-     * Down  (-Y) = 'O' (亮橘橙)
-     * Back  (-Z) = 'Y' (金絲黃)
+     * Front (+Z) = 'W' (純亮白 #FFFFFF)
+     * Up    (+Y) = 'R' (鮮猩紅 #FF1744)
+     * Right (+X) = 'B' (電光藍 #00B0FF)
+     * Left  (-X) = 'G' (翡翠綠 #00E676)
+     * Down  (-Y) = 'O' (亮橘橙 #FF6D00)
+     * Back  (-Z) = 'Y' (金絲黃 #FFD600)
      * ============================================================================
      */
     const MOVE_DEFS = {
@@ -577,10 +584,6 @@
       return key;
     }
 
-    /**
-     * 確定性結構化備援演算法（配合基準六色：F='W', U='R', R='B', L='G', D='O', B='Y'）：
-     * 保證 100% 將任意 3×3 目標色陣（白+紅、白+橘、白+黃、白+綠、白+藍）精準轉至正面 9/9 吻合
-     */
     function buildDeterministicColorMoves(targetGrid3x3) {
       const moves = [];
       for (let r = 0; r < 3; r++) {
@@ -641,8 +644,9 @@
         return [];
       }
 
-      const BEAM_WIDTH = 1400;
-      const MAX_DEPTH = 12;
+      // 兼顧電視 CPU 速度與求解精準度的集束寬度
+      const BEAM_WIDTH = 900;
+      const MAX_DEPTH = 10;
       let frontier = [{ state: rootState, path: [], score: rootEval.score }];
       const visited = new Set([encodeCubeState(rootState)]);
 
@@ -748,9 +752,73 @@
 
     /**
      * ============================================================================
-     * 4. Three.js 超高飽和度亮面貼紙材質與消光塑膠幾何
+     * 4. 高相容性 WebGL 初始化（TV 瀏覽器自動降級容錯）與鮮豔 MeshPhongMaterial
      * ============================================================================
      */
+    const container = document.getElementById('canvas-container');
+    const fallbackOverlay = document.getElementById('webgl-fallback');
+    const fallbackDetail = document.getElementById('webgl-error-detail');
+
+    function showWebGLFallback(reason) {
+      if (reason) {
+        fallbackDetail.textContent = `無法建立 WebGL 3D 繪圖環境（${reason}）。請確認電視瀏覽器已開啟硬體加速，或改用支援 WebGL 的瀏覽器開啟。`;
+      }
+      fallbackOverlay.classList.remove('hidden');
+    }
+
+    if (typeof THREE === 'undefined') {
+      showWebGLFallback('Three.js 程式庫載入失敗，請檢查網路連線');
+      throw new Error('Three.js not loaded');
+    }
+
+    let renderer = null;
+    try {
+      // 優先嘗試開啟抗鋸齒；若電視晶片不支援則自動降級為無抗鋸齒標準 WebGL
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: false,
+          powerPreference: 'default'
+        });
+      } catch (e1) {
+        renderer = new THREE.WebGLRenderer({
+          antialias: false,
+          alpha: false
+        });
+      }
+    } catch (err) {
+      showWebGLFallback(err && err.message ? err.message : 'WebGL context 建立失敗');
+      throw err;
+    }
+
+    // 電視大螢幕上限鎖定 1.5 倍像素比，兼顧銳利度與流暢幀率
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.shadowMap.enabled = false;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x06080c);
+
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 350);
+
+    // 經典三點式高亮度攝影棚打光，在無重型陰影貼圖與 PMREM 下依然呈現鮮豔立體反光
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.65);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+    keyLight.position.set(18, 24, 38);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.48);
+    fillLight.position.set(-22, -14, 24);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.38);
+    rimLight.position.set(0, 20, -24);
+    scene.add(rimLight);
+
+    // 鮮豔高飽和六色配置
     const COLOR_PALETTE = {
       'W': 0xffffff, // 純亮白 (#FFFFFF)
       'R': 0xff1744, // 鮮猩紅 (#FF1744)
@@ -760,27 +828,27 @@
       'B': 0x00b0ff  // 電光藍 (#00B0FF)
     };
 
-    const EMISSIVE_BOOST = {
-      'W': { color: 0xffffff, intensity: 0.06 },
-      'R': { color: 0xff1744, intensity: 0.16 },
-      'O': { color: 0xff6d00, intensity: 0.15 },
-      'Y': { color: 0xffd600, intensity: 0.14 },
-      'G': { color: 0x00e676, intensity: 0.14 },
-      'B': { color: 0x00b0ff, intensity: 0.15 }
+    const EMISSIVE_TINT = {
+      'W': 0x1e222b,
+      'R': 0x33040d,
+      'O': 0x2e1200,
+      'Y': 0x292100,
+      'G': 0x002b14,
+      'B': 0x002133
     };
 
     function createGlossyStickerTexture() {
-      const size = 256;
+      const size = 128;
       const canvas = document.createElement('canvas');
       canvas.width = size;
       canvas.height = size;
       const ctx = canvas.getContext('2d');
 
-      ctx.fillStyle = '#0f1116';
+      ctx.fillStyle = '#0d0f14';
       ctx.fillRect(0, 0, size, size);
 
-      const pad = 14;
-      const radius = 34;
+      const pad = 7;
+      const radius = 17;
       const w = size - pad * 2;
       const h = size - pad * 2;
 
@@ -796,39 +864,34 @@
       ctx.quadraticCurveTo(pad, pad, pad + radius, pad);
       ctx.closePath();
 
-      // 高亮度中心光澤漸層，保留飽滿純色表現
-      const grad = ctx.createRadialGradient(size * 0.35, size * 0.3, 12, size * 0.5, size * 0.5, size * 0.68);
+      const grad = ctx.createRadialGradient(size * 0.35, size * 0.3, 6, size * 0.5, size * 0.5, size * 0.68);
       grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.88, '#f8fafc');
+      grad.addColorStop(0.86, '#f8fafc');
       grad.addColorStop(1, '#e2e8f0');
       ctx.fillStyle = grad;
       ctx.fill();
 
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.anisotropy = 4;
-      return tex;
+      return new THREE.CanvasTexture(canvas);
     }
 
     const stickerTex = createGlossyStickerTexture();
     const stickerMats = {};
+
+    // 採用 TV GPU 100% 相容的 MeshPhongMaterial，搭配高鏡面反光 (specular) 呈現亮面貼紙光澤
     for (const [code, hex] of Object.entries(COLOR_PALETTE)) {
-      const boost = EMISSIVE_BOOST[code];
-      stickerMats[code] = new THREE.MeshPhysicalMaterial({
+      stickerMats[code] = new THREE.MeshPhongMaterial({
         color: hex,
         map: stickerTex,
-        emissive: boost.color,
-        emissiveIntensity: boost.intensity,
-        roughness: 0.16,
-        metalness: 0.02,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.12
+        emissive: EMISSIVE_TINT[code],
+        specular: 0xffffff,
+        shininess: 78
       });
     }
 
-    const darkPlasticMat = new THREE.MeshStandardMaterial({
+    const darkPlasticMat = new THREE.MeshPhongMaterial({
       color: 0x101217,
-      roughness: 0.68,
-      metalness: 0.1
+      specular: 0x222630,
+      shininess: 22
     });
 
     const CUBIE_PITCH = 1.0;
@@ -842,10 +905,10 @@
      * ============================================================================
      */
     class RubiksCubeUnit {
-      constructor(scene, position, audioVolume = 1.0) {
+      constructor(sceneRef, position, audioVolume = 1.0) {
         this.root = new THREE.Group();
         this.root.position.copy(position);
-        scene.add(this.root);
+        sceneRef.add(this.root);
 
         this.audioVolume = audioVolume;
         this.pivot = new THREE.Group();
@@ -883,8 +946,6 @@
 
           const mesh = new THREE.Mesh(cubieGeometry, materials);
           mesh.position.set(c.x * CUBIE_PITCH, c.y * CUBIE_PITCH, c.z * CUBIE_PITCH);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
           mesh.userData.grid = { x: c.x, y: c.y, z: c.z };
 
           this.root.add(mesh);
@@ -1047,50 +1108,9 @@
 
     /**
      * ============================================================================
-     * 6. Three.js 場景、明亮攝影棚打光與消光炭黑藝廊畫框 (#0f1115)
+     * 6. 一體化消光炭黑導角藝廊畫框（僅含 HH : MM 四位數＋中央冒號）
      * ============================================================================
      */
-    const container = document.getElementById('canvas-container');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x07090d);
-    scene.fog = new THREE.FogExp2(0x07090d, 0.0042);
-
-    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 350);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.24;
-    container.appendChild(renderer.domElement);
-
-    // 明亮攝影棚主光、補光與冷色輪廓光，讓六色貼紙鮮豔飽滿
-    scene.add(new THREE.AmbientLight(0xffffff, 0.82));
-
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
-    keyLight.position.set(20, 26, 40);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.width = 1024;
-    keyLight.shadow.mapSize.height = 1024;
-    keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 115;
-    keyLight.shadow.camera.left = -28;
-    keyLight.shadow.camera.right = 28;
-    keyLight.shadow.camera.top = 18;
-    keyLight.shadow.camera.bottom = -18;
-    keyLight.shadow.bias = -0.0004;
-    scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.56);
-    fillLight.position.set(-24, -14, 26);
-    scene.add(fillLight);
-
-    const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
-    rimLight.position.set(0, 22, -26);
-    scene.add(rimLight);
-
     const CUBE_GAP = 0.13;
     const CUBE_PITCH = BASE_CUBE_WIDTH + CUBE_GAP;
 
@@ -1119,21 +1139,20 @@
     function buildGalleryFrame() {
       const group = new THREE.Group();
 
-      const frameMat = new THREE.MeshStandardMaterial({
+      const frameMat = new THREE.MeshPhongMaterial({
         color: 0x0f1115,
-        roughness: 0.74,
-        metalness: 0.16
+        specular: 0x262a34,
+        shininess: 30
       });
 
-      const bezelTrimMat = new THREE.MeshStandardMaterial({
-        color: 0x1b1e26,
-        roughness: 0.52,
-        metalness: 0.24
+      const bezelTrimMat = new THREE.MeshPhongMaterial({
+        color: 0x1e222b,
+        specular: 0x3b4252,
+        shininess: 45
       });
 
-      const backMat = new THREE.MeshStandardMaterial({
-        color: 0x07080b,
-        roughness: 0.95
+      const backMat = new THREE.MeshBasicMaterial({
+        color: 0x050608
       });
 
       const boxInW = INNER_W + FRAME_PAD * 2;
@@ -1144,31 +1163,22 @@
 
       const backBoard = new THREE.Mesh(new THREE.BoxGeometry(boxOutW, boxOutH, 0.44), backMat);
       backBoard.position.set(0, 0, -BASE_CUBE_WIDTH / 2 - 0.32);
-      backBoard.receiveShadow = true;
       group.add(backBoard);
 
       const topBar = new THREE.Mesh(new THREE.BoxGeometry(boxOutW, FRAME_BORDER, FRAME_DEPTH), frameMat);
       topBar.position.set(0, boxInH / 2 + FRAME_BORDER / 2, frameZ);
-      topBar.castShadow = true;
-      topBar.receiveShadow = true;
       group.add(topBar);
 
       const botBar = new THREE.Mesh(new THREE.BoxGeometry(boxOutW, FRAME_BORDER, FRAME_DEPTH), frameMat);
       botBar.position.set(0, -(boxInH / 2 + FRAME_BORDER / 2), frameZ);
-      botBar.castShadow = true;
-      botBar.receiveShadow = true;
       group.add(botBar);
 
       const leftBar = new THREE.Mesh(new THREE.BoxGeometry(FRAME_BORDER, boxInH, FRAME_DEPTH), frameMat);
       leftBar.position.set(-(boxInW / 2 + FRAME_BORDER / 2), 0, frameZ);
-      leftBar.castShadow = true;
-      leftBar.receiveShadow = true;
       group.add(leftBar);
 
       const rightBar = new THREE.Mesh(new THREE.BoxGeometry(FRAME_BORDER, boxInH, FRAME_DEPTH), frameMat);
       rightBar.position.set(boxInW / 2 + FRAME_BORDER / 2, 0, frameZ);
-      rightBar.castShadow = true;
-      rightBar.receiveShadow = true;
       group.add(rightBar);
 
       const trimDepth = 0.25;
@@ -1246,23 +1256,24 @@
 
     /**
      * ============================================================================
-     * 8. 多指觸控運鏡控制器（單指慣性環繞、雙指縮放、雙指平移、雙擊自動回正）
+     * 8. 手指與電視滑鼠雙棲運鏡控制器
+     * 支援：單指慣性旋轉、雙指捏合縮放與平移、滑鼠左鍵旋轉、滾輪縮放、雙擊回正
      * ============================================================================
      */
-    let cameraMode = 'angled'; // 'angled' | 'front'
+    let cameraMode = 'angled';
 
     const orbit = {
-      yaw: THREE.MathUtils.degToRad(-16),
-      pitch: THREE.MathUtils.degToRad(11),
+      yaw: THREE.MathUtils.degToRad(-15),
+      pitch: THREE.MathUtils.degToRad(10),
       dist: 60,
-      targetYaw: THREE.MathUtils.degToRad(-16),
-      targetPitch: THREE.MathUtils.degToRad(11),
+      targetYaw: THREE.MathUtils.degToRad(-15),
+      targetPitch: THREE.MathUtils.degToRad(10),
       targetDist: 60,
       velYaw: 0,
       velPitch: 0,
       lookAt: new THREE.Vector3(0, 0, 0),
       targetLookAt: new THREE.Vector3(0, 0, 0),
-      mode: 'none', // 'none' | 'rotate' | 'multi'
+      mode: 'none',
       lastX: 0,
       lastY: 0,
       lastMidX: 0,
@@ -1277,7 +1288,7 @@
       const aspect = window.innerWidth / window.innerHeight;
       const vFov = THREE.MathUtils.degToRad(camera.fov);
       const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-      const margin = aspect < 0.8 ? 1.24 : 1.22;
+      const margin = aspect < 0.8 ? 1.24 : 1.18;
       const dH = (frameMetrics.totalH * margin) / (2 * Math.tan(vFov / 2));
       const dW = (frameMetrics.totalW * margin) / (2 * Math.tan(hFov / 2));
       return Math.max(dH, dW);
@@ -1289,8 +1300,8 @@
       orbit.velPitch = 0;
       orbit.targetLookAt.set(0, 0, 0);
       if (mode === 'angled') {
-        orbit.targetYaw = THREE.MathUtils.degToRad(-16);
-        orbit.targetPitch = THREE.MathUtils.degToRad(11);
+        orbit.targetYaw = THREE.MathUtils.degToRad(-15);
+        orbit.targetPitch = THREE.MathUtils.degToRad(10);
         orbit.targetDist = getFitDistance();
       } else {
         orbit.targetYaw = 0;
@@ -1300,7 +1311,6 @@
     }
 
     function applyPanDelta(dx, dy) {
-      // 依據目前距離與視角計算世界座標平移向量，方便手指近距離檢視單顆魔方
       const vFov = THREE.MathUtils.degToRad(camera.fov);
       const worldHeight = 2 * orbit.dist * Math.tan(vFov / 2);
       const scale = worldHeight / window.innerHeight;
@@ -1315,7 +1325,6 @@
       orbit.targetLookAt.addScaledVector(right, -dx * scale);
       orbit.targetLookAt.addScaledVector(up, dy * scale);
 
-      // 限制平移範圍避免偏離畫框過遠
       orbit.targetLookAt.x = Math.max(-24, Math.min(24, orbit.targetLookAt.x));
       orbit.targetLookAt.y = Math.max(-10, Math.min(10, orbit.targetLookAt.y));
       orbit.targetLookAt.z = Math.max(-6, Math.min(6, orbit.targetLookAt.z));
@@ -1338,7 +1347,7 @@
     orbit.targetDist = getFitDistance();
     syncCamera(true);
 
-    // 滑鼠操作支援（左鍵環繞、右鍵或 Shift+左鍵平移、滾輪縮放）
+    // 滑鼠操作（支援電視滑鼠左鍵拖曳旋轉、右鍵平移、滾輪縮放、雙擊回正）
     renderer.domElement.addEventListener('mousedown', (e) => {
       orbit.velYaw = 0;
       orbit.velPitch = 0;
@@ -1381,7 +1390,7 @@
       orbit.targetDist = Math.max(12, Math.min(135, orbit.targetDist + e.deltaY * 0.035));
     }, { passive: false });
 
-    // 手指多點觸控運鏡（1 指慣性環繞、2 指捏合縮放 + 雙指平移、雙擊自動回正）
+    // 手指多點觸控運鏡
     renderer.domElement.addEventListener('touchstart', (e) => {
       if (e.touches.length === 1) {
         const t0 = e.touches[0];
@@ -1433,11 +1442,8 @@
         const midY = (t0.clientY + t1.clientY) * 0.5;
 
         if (orbit.mode === 'multi' && orbit.lastPinch > 0) {
-          // 雙指捏合縮放（支援近距離特寫檢視單顆貼紙光澤）
           const zoomRatio = orbit.lastPinch / Math.max(10, pinch);
           orbit.targetDist = Math.max(12, Math.min(135, orbit.targetDist * zoomRatio));
-
-          // 雙指同步平移視角中心
           applyPanDelta(midX - orbit.lastMidX, midY - orbit.lastMidY);
         }
 
@@ -1450,7 +1456,6 @@
 
     renderer.domElement.addEventListener('touchend', (e) => {
       if (e.touches.length === 1) {
-        // 雙指放開一指時無縫銜接單指環繞
         orbit.mode = 'rotate';
         orbit.lastX = e.touches[0].clientX;
         orbit.lastY = e.touches[0].clientY;
@@ -1461,11 +1466,12 @@
       }
     }, { passive: true });
 
+    // 立即繪製首幀確保畫面秒出
     renderer.render(scene, camera);
 
     /**
      * ============================================================================
-     * 9. 時鐘邏輯、悠閒慢速層轉參數與冒號五色層轉循環
+     * 9. 時鐘邏輯、悠閒慢速層轉參數與中央冒號五色層轉循環
      * ============================================================================
      */
     const SPEED_PRESETS = {
@@ -1630,9 +1636,12 @@
       setSettingsOpen(!isSettingsOpen);
     });
 
-    renderer.domElement.addEventListener('pointerdown', () => {
+    renderer.domElement.addEventListener('mousedown', () => {
       if (isSettingsOpen) setSettingsOpen(false);
     });
+    renderer.domElement.addEventListener('touchstart', () => {
+      if (isSettingsOpen) setSettingsOpen(false);
+    }, { passive: true });
 
     function updateModeUI(mode) {
       clockMode = mode;
@@ -1720,7 +1729,7 @@
       const enabled = clickAudio.toggle();
       if (enabled) {
         soundText.textContent = '開啟';
-        soundDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]';
+        soundDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
         btnSound.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-xs font-semibold text-emerald-200 transition-all cursor-pointer';
         clickAudio.playClick(0.95, 1.0);
       } else {
@@ -1775,7 +1784,6 @@
         allCubes[i].update(dt);
       }
 
-      // 手指放開後的慣性阻尼滑行
       if (orbit.mode === 'none') {
         if (Math.abs(orbit.velYaw) > 0.00005 || Math.abs(orbit.velPitch) > 0.00005) {
           orbit.targetYaw += orbit.velYaw;
